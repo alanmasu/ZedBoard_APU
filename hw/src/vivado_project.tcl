@@ -5,9 +5,12 @@
 proc checkRequiredFiles { origin_dir} {
   set status true
   set files [list \
+ "[file normalize "$origin_dir/src/ip/aram_bram/aram_bram.xci"]"\
+ "[file normalize "$origin_dir/src/ip/instr_bram/instr_bram.xci"]"\
+ "[file normalize "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_opcode_pkg.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_internal_pkg.vhd"]"\
- "[file normalize "$origin_dir/src/hdl/apu/audio_control_unit.vhd"]"\
+ "[file normalize "$origin_dir/src/hdl/apu/AudioCU.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/audioIO/audioIO_types.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/audioIO/grain_buffer_in.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/audioIO/audio_in.vhd"]"\
@@ -21,7 +24,7 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/audio_top.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/audioIO/audioIO.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/vpu/vpu_internal_pkg.vhd"]"\
- "[file normalize "$origin_dir/src/hdl/apu/vpu/vpu_control_unit.vhd"]"\
+ "[file normalize "$origin_dir/src/hdl/apu/vpu/vpuCU.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/vpu/vpu.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/memory_controller/aram_mux.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/ADAU1761_interface.vhd"]"\
@@ -32,9 +35,6 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i2s_data_interface.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/APU.vhd"]"\
- "[file normalize "$origin_dir/src/ip/aram_bram/aram_bram.xci"]"\
- "[file normalize "$origin_dir/src/ip/instr_bram/instr_bram.xci"]"\
- "[file normalize "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"]"\
  "[file normalize "$origin_dir/scripts/write_bitstream_pre.tcl"]"\
   ]
   foreach ifile $files {
@@ -180,9 +180,12 @@ if { $obj != {} } {
 # Set 'sources_1' fileset object
 set obj [get_filesets sources_1]
 set files [list \
+ [file normalize "${origin_dir}/src/ip/aram_bram/aram_bram.xci"] \
+ [file normalize "${origin_dir}/src/ip/instr_bram/instr_bram.xci"] \
+ [file normalize "${origin_dir}/src/ip/vpu_dsp/vpu_dsp.xci"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_opcode_pkg.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_internal_pkg.vhd"] \
- [file normalize "${origin_dir}/src/hdl/apu/audio_control_unit.vhd"] \
+ [file normalize "${origin_dir}/src/hdl/apu/AudioCU.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/audioIO/audioIO_types.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/audioIO/grain_buffer_in.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/audioIO/audio_in.vhd"] \
@@ -196,7 +199,7 @@ set files [list \
  [file normalize "${origin_dir}/src/hdl/apu/zedboard_audio/audio_top.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/audioIO/audioIO.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/vpu/vpu_internal_pkg.vhd"] \
- [file normalize "${origin_dir}/src/hdl/apu/vpu/vpu_control_unit.vhd"] \
+ [file normalize "${origin_dir}/src/hdl/apu/vpu/vpuCU.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/vpu/vpu.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/memory_controller/aram_mux.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/zedboard_audio/ADAU1761_interface.vhd"] \
@@ -211,6 +214,33 @@ set files [list \
 add_files -norecurse -fileset $obj $files
 
 # Set 'sources_1' fileset file properties for remote files
+set file "$origin_dir/src/ip/aram_bram/aram_bram.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
+set file "$origin_dir/src/ip/instr_bram/instr_bram.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
+set file "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
 set file "$origin_dir/src/hdl/apu/apu_opcode_pkg.vhd"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
@@ -221,7 +251,7 @@ set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
 
-set file "$origin_dir/src/hdl/apu/audio_control_unit.vhd"
+set file "$origin_dir/src/hdl/apu/AudioCU.vhd"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
@@ -291,7 +321,7 @@ set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
 
-set file "$origin_dir/src/hdl/apu/vpu/vpu_control_unit.vhd"
+set file "$origin_dir/src/hdl/apu/vpu/vpuCU.vhd"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
@@ -354,69 +384,7 @@ set_property -name "file_type" -value "VHDL" -objects $file_obj
 set obj [get_filesets sources_1]
 set_property -name "dataflow_viewer_settings" -value "min_width=16" -objects $obj
 set_property -name "top" -value "APU" -objects $obj
-
-# Set 'sources_1' fileset object
-set obj [get_filesets sources_1]
-set files [list \
- [file normalize "${origin_dir}/src/ip/aram_bram/aram_bram.xci"] \
-]
-add_files -norecurse -fileset $obj $files
-
-# Set 'sources_1' fileset file properties for remote files
-set file "$origin_dir/src/ip/aram_bram/aram_bram.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
-}
-
-
-# Set 'sources_1' fileset file properties for local files
-# None
-
-# Set 'sources_1' fileset object
-set obj [get_filesets sources_1]
-set files [list \
- [file normalize "${origin_dir}/src/ip/instr_bram/instr_bram.xci"] \
-]
-add_files -norecurse -fileset $obj $files
-
-# Set 'sources_1' fileset file properties for remote files
-set file "$origin_dir/src/ip/instr_bram/instr_bram.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
-}
-
-
-# Set 'sources_1' fileset file properties for local files
-# None
-
-# Set 'sources_1' fileset object
-set obj [get_filesets sources_1]
-set files [list \
- [file normalize "${origin_dir}/src/ip/vpu_dsp/vpu_dsp.xci"] \
-]
-add_files -norecurse -fileset $obj $files
-
-# Set 'sources_1' fileset file properties for remote files
-set file "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
-}
-
-
-# Set 'sources_1' fileset file properties for local files
-# None
+set_property -name "top_auto_set" -value "0" -objects $obj
 
 # Create 'constrs_1' fileset (if not found)
 if {[string equal [get_filesets -quiet constrs_1] ""]} {
@@ -444,6 +412,7 @@ set obj [get_filesets sim_1]
 set obj [get_filesets sim_1]
 set_property -name "sim_wrapper_top" -value "1" -objects $obj
 set_property -name "top" -value "APU" -objects $obj
+set_property -name "top_auto_set" -value "0" -objects $obj
 set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
 
 # Set 'utils_1' fileset object
