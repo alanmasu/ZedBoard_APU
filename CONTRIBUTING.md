@@ -122,7 +122,9 @@ Some files sit between two areas:
 
 ## Branches
 
-This repository keeps a `develop` branch for integration; `main` holds released versions.
+**Initial development**: until the first release there is no `develop` branch. Every branch starts from `main` and is merged into `main` through a pull request, never by a direct push, and the issue closes when its pull request is merged.
+
+At the first release `develop` is created from `main`, and from then on the rules below apply: this repository keeps a `develop` branch for integration; `main` holds released versions.
 
 | Branch | Purpose | From | Merged into |
 |---|---|---|---|
