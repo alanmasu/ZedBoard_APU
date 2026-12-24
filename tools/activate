@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Create the Python environment of the shader toolchain in pyEnv/, at the root
+# of the repository, with the packages of tools/shader-toolchain/requirements.txt.
+# Run it once after a clone, and again when requirements.txt changes.
+set -euo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+python3 -m venv "$repo/pyEnv"
+"$repo/pyEnv/bin/pip" install -r "$repo/tools/shader-toolchain/requirements.txt"
+
+echo "Python environment ready: run the toolchain with $repo/pyEnv/bin/python3"
