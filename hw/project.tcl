@@ -19,7 +19,7 @@ set ip_vendor       alanmasu
 set top             ""
 
 # Parallel jobs for synthesis and implementation runs.
-set jobs            4
+set jobs            8
 
 # Oldest Vivado this template supports. The version actually used is pinned
 # in hw/VIVADO_VERSION when the project is created for the first time.
