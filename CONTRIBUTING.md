@@ -79,7 +79,7 @@ If an issue was referenced with `Fixes` by mistake, add `do not close` so automa
 ## Pull requests
 
 - Use the template: purpose, linked issues, overview, review guide, how it was tested. Keep only the checklist sections that apply.
-- Title in the commit format: `fix(sw/driver): handle a missing interrupt`.
+- Title in the commit format, as the message the pull request would have if it were a single commit: `fix(sw/driver): handle a missing interrupt`. The type says what the change is, not the kind of issue: a bug is `fix`, a feature is `feat`, a task takes the type of its work (`build`, `test`, `docs`, `refactor`, `chore`, or `feat` when it adds something to the product).
 - One topic per pull request; open it as a **draft** to get early feedback.
 - Prefer a **merge commit** over squash, so that `Fixes #N` in the commits reaches the default branch. If you squash, keep the `Fixes #N` lines in the squash message.
 
@@ -122,7 +122,9 @@ Some files sit between two areas:
 
 ## Branches
 
-This repository keeps a `develop` branch for integration; `main` holds released versions.
+**Initial development**: until the first release there is no `develop` branch. Every branch starts from `main` and is merged into `main` through a pull request, never by a direct push, and the issue closes when its pull request is merged.
+
+At the first release `develop` is created from `main`, and from then on the rules below apply: this repository keeps a `develop` branch for integration; `main` holds released versions.
 
 | Branch | Purpose | From | Merged into |
 |---|---|---|---|
