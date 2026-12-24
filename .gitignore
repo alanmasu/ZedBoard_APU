@@ -15,6 +15,11 @@
 # Local settings
 .env
 
+# Python environment of the shader toolchain, created by tools/activate,
+# and the bytecode that Python writes next to the sources
+/pyEnv/
+__pycache__/
+
 # Build products of the kernel modules, made next to their sources
 /hw/ip/*/linux-driver/*.o
 /hw/ip/*/linux-driver/*.ko
