@@ -36,6 +36,10 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/APU.vhd"]"\
  "[file normalize "$origin_dir/src/constr/zedboard_apu.xdc"]"\
+ "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
+ "[file normalize "$origin_dir/src/sim/common/common.svh"]"\
+ "[file normalize "$origin_dir/src/sim/APU_tb.sv"]"\
+ "[file normalize "$origin_dir/src/sim/wcfg/APU_tb_behav.wcfg"]"\
  "[file normalize "$origin_dir/scripts/write_bitstream_pre.tcl"]"\
   ]
   foreach ifile $files {
@@ -162,7 +166,7 @@ set_property -name "simulator_language" -value "Mixed" -objects $obj
 set_property -name "sim_compile_state" -value "1" -objects $obj
 set_property -name "target_language" -value "VHDL" -objects $obj
 set_property -name "use_inline_hdl_ip" -value "1" -objects $obj
-set_property -name "xpm_libraries" -value "XPM_CDC XPM_MEMORY" -objects $obj
+set_property -name "xpm_libraries" -value "XPM_CDC XPM_FIFO XPM_MEMORY" -objects $obj
 
 # Create 'sources_1' fileset (if not found)
 if {[string equal [get_filesets -quiet sources_1] ""]} {
@@ -421,6 +425,51 @@ set_property -name "sim_wrapper_top" -value "1" -objects $obj
 set_property -name "top" -value "APU" -objects $obj
 set_property -name "top_auto_set" -value "0" -objects $obj
 set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
+
+# Create 'sim_APU_tb' fileset (if not found)
+if {[string equal [get_filesets -quiet sim_APU_tb] ""]} {
+  create_fileset -simset sim_APU_tb
+}
+
+# Set 'sim_APU_tb' fileset object
+set obj [get_filesets sim_APU_tb]
+set files [list \
+ [file normalize "${origin_dir}/src/sim/common/apu.svh"] \
+ [file normalize "${origin_dir}/src/sim/common/common.svh"] \
+ [file normalize "${origin_dir}/src/sim/APU_tb.sv"] \
+ [file normalize "${origin_dir}/src/sim/wcfg/APU_tb_behav.wcfg"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sim_APU_tb' fileset file properties for remote files
+set file "$origin_dir/src/sim/common/apu.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/common/common.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/APU_tb.sv"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
+
+
+# Set 'sim_APU_tb' fileset file properties for local files
+# None
+
+# Set 'sim_APU_tb' fileset properties
+set obj [get_filesets sim_APU_tb]
+set_property -name "include_dirs" -value "[file normalize "$origin_dir/src/sim/common"] [file normalize "$origin_dir/../out/shaders/tests"]" -objects $obj
+set_property -name "sim_wrapper_top" -value "1" -objects $obj
+set_property -name "top" -value "APU_tb" -objects $obj
+set_property -name "top_auto_set" -value "0" -objects $obj
+set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
+set_property -name "xsim.simulate.log_all_signals" -value "1" -objects $obj
+set_property -name "xsim.simulate.runtime" -value "all" -objects $obj
 
 # Set 'utils_1' fileset object
 set obj [get_filesets utils_1]
