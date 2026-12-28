@@ -118,7 +118,7 @@ task automatic apu_start_shader(input int addr, input time timeout, output bit o
     // The CU may still read the old control word for a couple of cycles
     repeat (2) @(posedge apu_clk);
     if (apu_shader_starts - starts > 1) begin
-        $warning("apu_start_shader: the shader at %0d ran %0d times, it ended before START was cleared", addr, apu_shader_starts - starts);
+        warn($sformatf("the shader at %0d ran %0d times, it ended before START was cleared", addr, apu_shader_starts - starts));
     end
 endtask
 

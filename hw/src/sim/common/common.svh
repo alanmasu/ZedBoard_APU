@@ -7,6 +7,7 @@
 // each test and test_report() at the end, which print:
 //   Test #N: OK
 //   Test #N: FAILED, <name> was <value>, expected <value>
+//   Test #N: OK, warning: <message>, when the test called warn()
 //   TEST PASSED, when every test passed (the line the template looks for)
 //
 // In the waves, testN is the number of the current test, and validating is
@@ -18,6 +19,8 @@ logic validating = 1'b0;
 int failed_tests = 0;
 // What failed in the current test, printed on the line of its result
 string failures = "";
+// Warnings of the current test, printed on the line of its result
+string warnings = "";
 
 // Compares a value with the expected one: name is the signal or the memory
 // word that was read, to know what to look at when they differ
@@ -27,18 +30,24 @@ function automatic void check(string name, logic [31:0] got, logic [31:0] expect
     end
 endfunction
 
+// Adds a warning to the line of the result of the current test
+function automatic void warn(string message);
+    warnings = {warnings, ", warning: ", message};
+endfunction
+
 // Ends the current test with its result, and goes to the next one
 task automatic test_end();
     if (failures == "") begin
-        $display("Test #%0d: OK", testN);
+        $display("Test #%0d: OK%s", testN, warnings);
     end else begin
-        $display("Test #%0d: FAILED%s", testN, failures);
+        $display("Test #%0d: FAILED%s%s", testN, failures, warnings);
         failed_tests++;
     end
     validating = 1'b1;
     #1ns;
     validating = 1'b0;
     failures = "";
+    warnings = "";
     testN++;
 endtask
 
