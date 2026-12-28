@@ -20,9 +20,9 @@
       </db_ref>
    </db_ref_list>
    <zoom_setting>
-      <ZoomStartTime time="7,116.000 ns"></ZoomStartTime>
-      <ZoomEndTime time="14,766.001 ns"></ZoomEndTime>
-      <Cursor1Time time="9,486.000 ns"></Cursor1Time>
+      <ZoomStartTime time="8,860.000 ns"></ZoomStartTime>
+      <ZoomEndTime time="9,166.001 ns"></ZoomEndTime>
+      <Cursor1Time time="8,983.800 ns"></Cursor1Time>
    </zoom_setting>
    <column_width_setting>
       <NameColumnWidth column_width="278"></NameColumnWidth>
@@ -46,13 +46,13 @@
       <obj_property name="ElementShortName">testN[31:0]</obj_property>
       <obj_property name="ObjectShortName">testN[31:0]</obj_property>
       <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
-      <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+      <obj_property name="CustomSignalColor">#00FFFF</obj_property>
       <obj_property name="UseCustomSignalColor">true</obj_property>
    </wvobject>
    <wvobject type="logic" fp_name="/APU_tb/validating">
       <obj_property name="ElementShortName">validating</obj_property>
       <obj_property name="ObjectShortName">validating</obj_property>
-      <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+      <obj_property name="CustomSignalColor">#FF00FF</obj_property>
       <obj_property name="UseCustomSignalColor">true</obj_property>
    </wvobject>
    <wvobject type="protoinst" fp_name="/APU_tb/dut/system_i/apu_ctrl/S_AXI">
