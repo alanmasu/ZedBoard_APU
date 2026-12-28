@@ -218,9 +218,9 @@ module APU_tb;
         test_load_shader();
         test_idle_after_reset();
         test_start_handshake();
-        // Disabled until issue #46 is fixed: a NOP stops the simulation with an
-        // index out of range in the AudioCU, and on the board it would leave
-        // the APU busy for ever
+        // // Disabled until issue #46 is fixed: a NOP stops the simulation with an
+        // // index out of range in the AudioCU, and on the board it would leave
+        // // the APU busy for ever
         // test_nop();
         testN++;
         test_load();
