@@ -35,6 +35,11 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i2s_data_interface.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/APU.vhd"]"\
+ "[file normalize "$origin_dir/src/constr/zedboard_apu.xdc"]"\
+ "[file normalize "$origin_dir/src/sim/common/common.svh"]"\
+ "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
+ "[file normalize "$origin_dir/src/sim/APU_tb.sv"]"\
+ "[file normalize "$origin_dir/src/sim/wcfg/APU_tb_behav.wcfg"]"\
  "[file normalize "$origin_dir/scripts/write_bitstream_pre.tcl"]"\
   ]
   foreach ifile $files {
@@ -161,7 +166,7 @@ set_property -name "simulator_language" -value "Mixed" -objects $obj
 set_property -name "sim_compile_state" -value "1" -objects $obj
 set_property -name "target_language" -value "VHDL" -objects $obj
 set_property -name "use_inline_hdl_ip" -value "1" -objects $obj
-set_property -name "xpm_libraries" -value "XPM_MEMORY" -objects $obj
+set_property -name "xpm_libraries" -value "XPM_CDC XPM_FIFO XPM_MEMORY" -objects $obj
 
 # Create 'sources_1' fileset (if not found)
 if {[string equal [get_filesets -quiet sources_1] ""]} {
@@ -383,7 +388,7 @@ set_property -name "file_type" -value "VHDL" -objects $file_obj
 # Set 'sources_1' fileset properties
 set obj [get_filesets sources_1]
 set_property -name "dataflow_viewer_settings" -value "min_width=16" -objects $obj
-set_property -name "top" -value "APU" -objects $obj
+set_property -name "top" -value "system_wrapper" -objects $obj
 set_property -name "top_auto_set" -value "0" -objects $obj
 
 # Create 'constrs_1' fileset (if not found)
@@ -394,7 +399,13 @@ if {[string equal [get_filesets -quiet constrs_1] ""]} {
 # Set 'constrs_1' fileset object
 set obj [get_filesets constrs_1]
 
-# Empty (no sources present)
+# Add/Import constrs file and set constrs file properties
+set file "[file normalize "$origin_dir/src/constr/zedboard_apu.xdc"]"
+set file_added [add_files -norecurse -fileset $obj [list $file]]
+set file "$origin_dir/src/constr/zedboard_apu.xdc"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets constrs_1] [list "*$file"]]
+set_property -name "file_type" -value "XDC" -objects $file_obj
 
 # Set 'constrs_1' fileset properties
 set obj [get_filesets constrs_1]
@@ -415,6 +426,51 @@ set_property -name "top" -value "APU" -objects $obj
 set_property -name "top_auto_set" -value "0" -objects $obj
 set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
 
+# Create 'sim_APU_tb' fileset (if not found)
+if {[string equal [get_filesets -quiet sim_APU_tb] ""]} {
+  create_fileset -simset sim_APU_tb
+}
+
+# Set 'sim_APU_tb' fileset object
+set obj [get_filesets sim_APU_tb]
+set files [list \
+ [file normalize "${origin_dir}/src/sim/common/common.svh"] \
+ [file normalize "${origin_dir}/src/sim/common/apu.svh"] \
+ [file normalize "${origin_dir}/src/sim/APU_tb.sv"] \
+ [file normalize "${origin_dir}/src/sim/wcfg/APU_tb_behav.wcfg"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sim_APU_tb' fileset file properties for remote files
+set file "$origin_dir/src/sim/common/common.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/common/apu.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/APU_tb.sv"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
+set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
+
+
+# Set 'sim_APU_tb' fileset file properties for local files
+# None
+
+# Set 'sim_APU_tb' fileset properties
+set obj [get_filesets sim_APU_tb]
+set_property -name "include_dirs" -value "[file normalize "$origin_dir/src/sim/common"] [file normalize "$origin_dir/../out/shaders/tests"]" -objects $obj
+set_property -name "sim_wrapper_top" -value "1" -objects $obj
+set_property -name "top" -value "APU_tb" -objects $obj
+set_property -name "top_auto_set" -value "0" -objects $obj
+set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
+set_property -name "xsim.simulate.log_all_signals" -value "1" -objects $obj
+set_property -name "xsim.simulate.runtime" -value "all" -objects $obj
+
 # Set 'utils_1' fileset object
 set obj [get_filesets utils_1]
 set files [list \
@@ -434,6 +490,649 @@ set_property -name "file_type" -value "TCL" -objects $file_obj
 
 # Set 'utils_1' fileset properties
 set obj [get_filesets utils_1]
+
+
+# Adding sources referenced in BDs, if not already added
+if { [get_files [list aram_bram.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/aram_bram/aram_bram.xci
+}
+if { [get_files [list instr_bram.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/instr_bram/instr_bram.xci
+}
+if { [get_files [list vpu_dsp.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/vpu_dsp/vpu_dsp.xci
+}
+if { [get_files [list apu_opcode_pkg.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/apu_opcode_pkg.vhd
+}
+if { [get_files [list apu_internal_pkg.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/apu_internal_pkg.vhd
+}
+if { [get_files [list AudioCU.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/AudioCU.vhd
+}
+if { [get_files [list audioIO_types.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audioIO_types.vhd
+}
+if { [get_files [list grain_buffer_in.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/grain_buffer_in.vhd
+}
+if { [get_files [list audio_in.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audio_in.vhd
+}
+if { [get_files [list bmu_addr_gen.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/memory_controller/bmu_addr_gen.vhd
+}
+if { [get_files [list bmu_write.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/memory_controller/bmu_write.vhd
+}
+if { [get_files [list audio_in_unit.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audio_in_unit.vhd
+}
+if { [get_files [list grain_buffer_out.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/grain_buffer_out.vhd
+}
+if { [get_files [list audio_out.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audio_out.vhd
+}
+if { [get_files [list bmu_read.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/memory_controller/bmu_read.vhd
+}
+if { [get_files [list audio_out_unit.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audio_out_unit.vhd
+}
+if { [get_files [list audio_top.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/audio_top.vhd
+}
+if { [get_files [list audioIO.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/audioIO/audioIO.vhd
+}
+if { [get_files [list vpu_internal_pkg.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/vpu/vpu_internal_pkg.vhd
+}
+if { [get_files [list vpuCU.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/vpu/vpuCU.vhd
+}
+if { [get_files [list vpu.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/vpu/vpu.vhd
+}
+if { [get_files [list aram_mux.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/memory_controller/aram_mux.vhd
+}
+if { [get_files [list ADAU1761_interface.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/ADAU1761_interface.vhd
+}
+if { [get_files [list adau1761_configuraiton_data.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/adau1761_configuraiton_data.vhd
+}
+if { [get_files [list adau1761_izedboard.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/adau1761_izedboard.vhd
+}
+if { [get_files [list clocking.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/clocking.vhd
+}
+if { [get_files [list i2c.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/i2c.vhd
+}
+if { [get_files [list i2s_data_interface.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/i2s_data_interface.vhd
+}
+if { [get_files [list i3c2.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd
+}
+if { [get_files [list APU.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/APU.vhd
+}
+
+
+# Proc to create BD system
+proc cr_bd_system { parentCell } {
+# The design that will be created by this Tcl proc contains the following 
+# module references:
+# APU
+
+
+
+  # CHANGE DESIGN NAME HERE
+  set design_name system
+
+  common::send_gid_msg -ssname BD::TCL -id 2010 -severity "INFO" "Currently there is no design <$design_name> in project, so creating one..."
+
+  create_bd_design $design_name
+
+  set bCheckIPsPassed 1
+  ##################################################################
+  # CHECK IPs
+  ##################################################################
+  set bCheckIPs 1
+  if { $bCheckIPs == 1 } {
+     set list_check_ips "\ 
+  xilinx.com:ip:processing_system7:5.5\
+  xilinx.com:ip:axi_bram_ctrl:4.1\
+  xilinx.com:ip:proc_sys_reset:5.0\
+  xilinx.com:ip:xlslice:1.0\
+  xilinx.com:ip:smartconnect:1.0\
+  "
+
+   set list_ips_missing ""
+   common::send_gid_msg -ssname BD::TCL -id 2011 -severity "INFO" "Checking if the following IPs exist in the project's IP catalog: $list_check_ips ."
+
+   foreach ip_vlnv $list_check_ips {
+      set ip_obj [get_ipdefs -all $ip_vlnv]
+      if { $ip_obj eq "" } {
+         lappend list_ips_missing $ip_vlnv
+      }
+   }
+
+   if { $list_ips_missing ne "" } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2012 -severity "ERROR" "The following IPs are not found in the IP Catalog:\n  $list_ips_missing\n\nResolution: Please add the repository containing the IP(s) to the project." }
+      set bCheckIPsPassed 0
+   }
+
+  }
+
+  ##################################################################
+  # CHECK Modules
+  ##################################################################
+  set bCheckModules 1
+  if { $bCheckModules == 1 } {
+     set list_check_mods "\ 
+  APU\
+  "
+
+   set list_mods_missing ""
+   common::send_gid_msg -ssname BD::TCL -id 2020 -severity "INFO" "Checking if the following modules exist in the project's sources: $list_check_mods ."
+
+   foreach mod_vlnv $list_check_mods {
+      if { [can_resolve_reference $mod_vlnv] == 0 } {
+         lappend list_mods_missing $mod_vlnv
+      }
+   }
+
+   if { $list_mods_missing ne "" } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2021 -severity "ERROR" "The following module(s) are not found in the project: $list_mods_missing" }
+      common::send_gid_msg -ssname BD::TCL -id 2022 -severity "INFO" "Please add source files for the missing module(s) above."
+      set bCheckIPsPassed 0
+   }
+}
+
+  if { $bCheckIPsPassed != 1 } {
+    common::send_gid_msg -ssname BD::TCL -id 2023 -severity "WARNING" "Will not continue with creation of design due to the error(s) above."
+    return 3
+  }
+
+  variable script_folder
+
+  if { $parentCell eq "" } {
+     set parentCell [get_bd_cells /]
+  }
+
+  # Get object for parentCell
+  set parentObj [get_bd_cells $parentCell]
+  if { $parentObj == "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2090 -severity "ERROR" "Unable to find parent cell <$parentCell>!"}
+     return
+  }
+
+  # Make sure parentObj is hier blk
+  set parentType [get_property TYPE $parentObj]
+  if { $parentType ne "hier" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2091 -severity "ERROR" "Parent <$parentObj> has TYPE = <$parentType>. Expected to be <hier>."}
+     return
+  }
+
+  # Save current instance; Restore later
+  set oldCurInst [current_bd_instance .]
+
+  # Set parent object as current
+  current_bd_instance $parentObj
+
+
+  # Create interface ports
+  set DDR [ create_bd_intf_port -mode Master -vlnv xilinx.com:interface:ddrx_rtl:1.0 DDR ]
+
+  set FIXED_IO [ create_bd_intf_port -mode Master -vlnv xilinx.com:display_processing_system7:fixedio_rtl:1.0 FIXED_IO ]
+
+
+  # Create ports
+  set AC_ADR0 [ create_bd_port -dir O AC_ADR0 ]
+  set AC_ADR1 [ create_bd_port -dir O AC_ADR1 ]
+  set AC_GPIO0 [ create_bd_port -dir O AC_GPIO0 ]
+  set AC_GPIO1 [ create_bd_port -dir I AC_GPIO1 ]
+  set AC_GPIO2 [ create_bd_port -dir I AC_GPIO2 ]
+  set AC_GPIO3 [ create_bd_port -dir I AC_GPIO3 ]
+  set AC_MCLK [ create_bd_port -dir O AC_MCLK ]
+  set AC_SCK [ create_bd_port -dir O AC_SCK ]
+  set AC_SDA [ create_bd_port -dir IO AC_SDA ]
+
+  # Create instance: processing_system7_0, and set properties
+  set processing_system7_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:processing_system7:5.5 processing_system7_0 ]
+  set_property -dict [list \
+    CONFIG.PCW_ACT_APU_PERIPHERAL_FREQMHZ {650.000000} \
+    CONFIG.PCW_ACT_CAN_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_DCI_PERIPHERAL_FREQMHZ {10.158730} \
+    CONFIG.PCW_ACT_ENET0_PERIPHERAL_FREQMHZ {125.000000} \
+    CONFIG.PCW_ACT_ENET1_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_FPGA0_PERIPHERAL_FREQMHZ {100.000000} \
+    CONFIG.PCW_ACT_FPGA1_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_FPGA2_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_FPGA3_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_PCAP_PERIPHERAL_FREQMHZ {200.000000} \
+    CONFIG.PCW_ACT_QSPI_PERIPHERAL_FREQMHZ {200.000000} \
+    CONFIG.PCW_ACT_SDIO_PERIPHERAL_FREQMHZ {50.000000} \
+    CONFIG.PCW_ACT_SMC_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_SPI_PERIPHERAL_FREQMHZ {10.000000} \
+    CONFIG.PCW_ACT_TPIU_PERIPHERAL_FREQMHZ {200.000000} \
+    CONFIG.PCW_ACT_TTC0_CLK0_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_TTC0_CLK1_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_TTC0_CLK2_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_TTC1_CLK0_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_TTC1_CLK1_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_TTC1_CLK2_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_ACT_UART_PERIPHERAL_FREQMHZ {100.000000} \
+    CONFIG.PCW_ACT_WDT_PERIPHERAL_FREQMHZ {108.333336} \
+    CONFIG.PCW_APU_PERIPHERAL_FREQMHZ {650} \
+    CONFIG.PCW_CLK0_FREQ {100000000} \
+    CONFIG.PCW_CLK1_FREQ {10000000} \
+    CONFIG.PCW_CLK2_FREQ {10000000} \
+    CONFIG.PCW_CLK3_FREQ {10000000} \
+    CONFIG.PCW_CRYSTAL_PERIPHERAL_FREQMHZ {33.333333} \
+    CONFIG.PCW_DDR_RAM_HIGHADDR {0x1FFFFFFF} \
+    CONFIG.PCW_ENET0_ENET0_IO {MIO 16 .. 27} \
+    CONFIG.PCW_ENET0_GRP_MDIO_ENABLE {1} \
+    CONFIG.PCW_ENET0_GRP_MDIO_IO {EMIO} \
+    CONFIG.PCW_ENET0_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_ENET0_PERIPHERAL_FREQMHZ {1000 Mbps} \
+    CONFIG.PCW_ENET0_RESET_ENABLE {0} \
+    CONFIG.PCW_ENET_RESET_ENABLE {1} \
+    CONFIG.PCW_ENET_RESET_SELECT {Share reset pin} \
+    CONFIG.PCW_EN_EMIO_TTC0 {1} \
+    CONFIG.PCW_EN_EMIO_WP_SDIO0 {1} \
+    CONFIG.PCW_EN_ENET0 {1} \
+    CONFIG.PCW_EN_GPIO {1} \
+    CONFIG.PCW_EN_QSPI {1} \
+    CONFIG.PCW_EN_SDIO0 {1} \
+    CONFIG.PCW_EN_TTC0 {1} \
+    CONFIG.PCW_EN_UART1 {1} \
+    CONFIG.PCW_EN_USB0 {1} \
+    CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {100} \
+    CONFIG.PCW_FPGA_FCLK0_ENABLE {1} \
+    CONFIG.PCW_GPIO_MIO_GPIO_ENABLE {1} \
+    CONFIG.PCW_GPIO_MIO_GPIO_IO {MIO} \
+    CONFIG.PCW_I2C_RESET_ENABLE {1} \
+    CONFIG.PCW_MIO_0_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_0_PULLUP {enabled} \
+    CONFIG.PCW_MIO_0_SLEW {slow} \
+    CONFIG.PCW_MIO_10_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_10_PULLUP {enabled} \
+    CONFIG.PCW_MIO_10_SLEW {slow} \
+    CONFIG.PCW_MIO_11_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_11_PULLUP {enabled} \
+    CONFIG.PCW_MIO_11_SLEW {slow} \
+    CONFIG.PCW_MIO_12_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_12_PULLUP {enabled} \
+    CONFIG.PCW_MIO_12_SLEW {slow} \
+    CONFIG.PCW_MIO_13_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_13_PULLUP {enabled} \
+    CONFIG.PCW_MIO_13_SLEW {slow} \
+    CONFIG.PCW_MIO_14_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_14_PULLUP {enabled} \
+    CONFIG.PCW_MIO_14_SLEW {slow} \
+    CONFIG.PCW_MIO_15_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_15_PULLUP {enabled} \
+    CONFIG.PCW_MIO_15_SLEW {slow} \
+    CONFIG.PCW_MIO_16_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_16_PULLUP {disabled} \
+    CONFIG.PCW_MIO_16_SLEW {fast} \
+    CONFIG.PCW_MIO_17_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_17_PULLUP {disabled} \
+    CONFIG.PCW_MIO_17_SLEW {fast} \
+    CONFIG.PCW_MIO_18_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_18_PULLUP {disabled} \
+    CONFIG.PCW_MIO_18_SLEW {fast} \
+    CONFIG.PCW_MIO_19_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_19_PULLUP {disabled} \
+    CONFIG.PCW_MIO_19_SLEW {fast} \
+    CONFIG.PCW_MIO_1_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_1_PULLUP {disabled} \
+    CONFIG.PCW_MIO_1_SLEW {fast} \
+    CONFIG.PCW_MIO_20_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_20_PULLUP {disabled} \
+    CONFIG.PCW_MIO_20_SLEW {fast} \
+    CONFIG.PCW_MIO_21_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_21_PULLUP {disabled} \
+    CONFIG.PCW_MIO_21_SLEW {fast} \
+    CONFIG.PCW_MIO_22_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_22_PULLUP {disabled} \
+    CONFIG.PCW_MIO_22_SLEW {fast} \
+    CONFIG.PCW_MIO_23_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_23_PULLUP {disabled} \
+    CONFIG.PCW_MIO_23_SLEW {fast} \
+    CONFIG.PCW_MIO_24_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_24_PULLUP {disabled} \
+    CONFIG.PCW_MIO_24_SLEW {fast} \
+    CONFIG.PCW_MIO_25_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_25_PULLUP {disabled} \
+    CONFIG.PCW_MIO_25_SLEW {fast} \
+    CONFIG.PCW_MIO_26_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_26_PULLUP {disabled} \
+    CONFIG.PCW_MIO_26_SLEW {fast} \
+    CONFIG.PCW_MIO_27_IOTYPE {HSTL 1.8V} \
+    CONFIG.PCW_MIO_27_PULLUP {disabled} \
+    CONFIG.PCW_MIO_27_SLEW {fast} \
+    CONFIG.PCW_MIO_28_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_28_PULLUP {disabled} \
+    CONFIG.PCW_MIO_28_SLEW {fast} \
+    CONFIG.PCW_MIO_29_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_29_PULLUP {disabled} \
+    CONFIG.PCW_MIO_29_SLEW {fast} \
+    CONFIG.PCW_MIO_2_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_2_SLEW {fast} \
+    CONFIG.PCW_MIO_30_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_30_PULLUP {disabled} \
+    CONFIG.PCW_MIO_30_SLEW {fast} \
+    CONFIG.PCW_MIO_31_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_31_PULLUP {disabled} \
+    CONFIG.PCW_MIO_31_SLEW {fast} \
+    CONFIG.PCW_MIO_32_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_32_PULLUP {disabled} \
+    CONFIG.PCW_MIO_32_SLEW {fast} \
+    CONFIG.PCW_MIO_33_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_33_PULLUP {disabled} \
+    CONFIG.PCW_MIO_33_SLEW {fast} \
+    CONFIG.PCW_MIO_34_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_34_PULLUP {disabled} \
+    CONFIG.PCW_MIO_34_SLEW {fast} \
+    CONFIG.PCW_MIO_35_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_35_PULLUP {disabled} \
+    CONFIG.PCW_MIO_35_SLEW {fast} \
+    CONFIG.PCW_MIO_36_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_36_PULLUP {disabled} \
+    CONFIG.PCW_MIO_36_SLEW {fast} \
+    CONFIG.PCW_MIO_37_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_37_PULLUP {disabled} \
+    CONFIG.PCW_MIO_37_SLEW {fast} \
+    CONFIG.PCW_MIO_38_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_38_PULLUP {disabled} \
+    CONFIG.PCW_MIO_38_SLEW {fast} \
+    CONFIG.PCW_MIO_39_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_39_PULLUP {disabled} \
+    CONFIG.PCW_MIO_39_SLEW {fast} \
+    CONFIG.PCW_MIO_3_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_3_SLEW {fast} \
+    CONFIG.PCW_MIO_40_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_40_PULLUP {disabled} \
+    CONFIG.PCW_MIO_40_SLEW {fast} \
+    CONFIG.PCW_MIO_41_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_41_PULLUP {disabled} \
+    CONFIG.PCW_MIO_41_SLEW {fast} \
+    CONFIG.PCW_MIO_42_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_42_PULLUP {disabled} \
+    CONFIG.PCW_MIO_42_SLEW {fast} \
+    CONFIG.PCW_MIO_43_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_43_PULLUP {disabled} \
+    CONFIG.PCW_MIO_43_SLEW {fast} \
+    CONFIG.PCW_MIO_44_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_44_PULLUP {disabled} \
+    CONFIG.PCW_MIO_44_SLEW {fast} \
+    CONFIG.PCW_MIO_45_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_45_PULLUP {disabled} \
+    CONFIG.PCW_MIO_45_SLEW {fast} \
+    CONFIG.PCW_MIO_46_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_46_PULLUP {enabled} \
+    CONFIG.PCW_MIO_46_SLEW {slow} \
+    CONFIG.PCW_MIO_47_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_47_PULLUP {disabled} \
+    CONFIG.PCW_MIO_47_SLEW {slow} \
+    CONFIG.PCW_MIO_48_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_48_PULLUP {disabled} \
+    CONFIG.PCW_MIO_48_SLEW {slow} \
+    CONFIG.PCW_MIO_49_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_49_PULLUP {disabled} \
+    CONFIG.PCW_MIO_49_SLEW {slow} \
+    CONFIG.PCW_MIO_4_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_4_SLEW {fast} \
+    CONFIG.PCW_MIO_50_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_50_PULLUP {disabled} \
+    CONFIG.PCW_MIO_50_SLEW {slow} \
+    CONFIG.PCW_MIO_51_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_51_PULLUP {disabled} \
+    CONFIG.PCW_MIO_51_SLEW {slow} \
+    CONFIG.PCW_MIO_52_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_52_PULLUP {disabled} \
+    CONFIG.PCW_MIO_52_SLEW {slow} \
+    CONFIG.PCW_MIO_53_IOTYPE {LVCMOS 1.8V} \
+    CONFIG.PCW_MIO_53_PULLUP {disabled} \
+    CONFIG.PCW_MIO_53_SLEW {slow} \
+    CONFIG.PCW_MIO_5_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_5_SLEW {fast} \
+    CONFIG.PCW_MIO_6_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_6_SLEW {fast} \
+    CONFIG.PCW_MIO_7_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_7_SLEW {slow} \
+    CONFIG.PCW_MIO_8_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_8_SLEW {fast} \
+    CONFIG.PCW_MIO_9_IOTYPE {LVCMOS 3.3V} \
+    CONFIG.PCW_MIO_9_PULLUP {enabled} \
+    CONFIG.PCW_MIO_9_SLEW {slow} \
+    CONFIG.PCW_MIO_TREE_PERIPHERALS {GPIO#Quad SPI Flash#Quad SPI Flash#Quad SPI Flash#Quad SPI Flash#Quad SPI Flash#Quad SPI Flash#GPIO#Quad SPI Flash#GPIO#GPIO#GPIO#GPIO#GPIO#GPIO#GPIO#Enet 0#Enet 0#Enet\
+0#Enet 0#Enet 0#Enet 0#Enet 0#Enet 0#Enet 0#Enet 0#Enet 0#Enet 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#USB 0#SD 0#SD 0#SD 0#SD 0#SD 0#SD 0#USB Reset#SD 0#UART 1#UART 1#GPIO#GPIO#GPIO#GPIO}\
+\
+    CONFIG.PCW_MIO_TREE_SIGNALS {gpio[0]#qspi0_ss_b#qspi0_io[0]#qspi0_io[1]#qspi0_io[2]#qspi0_io[3]/HOLD_B#qspi0_sclk#gpio[7]#qspi_fbclk#gpio[9]#gpio[10]#gpio[11]#gpio[12]#gpio[13]#gpio[14]#gpio[15]#tx_clk#txd[0]#txd[1]#txd[2]#txd[3]#tx_ctl#rx_clk#rxd[0]#rxd[1]#rxd[2]#rxd[3]#rx_ctl#data[4]#dir#stp#nxt#data[0]#data[1]#data[2]#data[3]#clk#data[5]#data[6]#data[7]#clk#cmd#data[0]#data[1]#data[2]#data[3]#reset#cd#tx#rx#gpio[50]#gpio[51]#gpio[52]#gpio[53]}\
+\
+    CONFIG.PCW_PRESET_BANK1_VOLTAGE {LVCMOS 1.8V} \
+    CONFIG.PCW_QSPI_GRP_FBCLK_ENABLE {1} \
+    CONFIG.PCW_QSPI_GRP_FBCLK_IO {MIO 8} \
+    CONFIG.PCW_QSPI_GRP_IO1_ENABLE {0} \
+    CONFIG.PCW_QSPI_GRP_SINGLE_SS_ENABLE {1} \
+    CONFIG.PCW_QSPI_GRP_SINGLE_SS_IO {MIO 1 .. 6} \
+    CONFIG.PCW_QSPI_GRP_SS1_ENABLE {0} \
+    CONFIG.PCW_QSPI_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_QSPI_PERIPHERAL_FREQMHZ {200} \
+    CONFIG.PCW_QSPI_QSPI_IO {MIO 1 .. 6} \
+    CONFIG.PCW_SD0_GRP_CD_ENABLE {1} \
+    CONFIG.PCW_SD0_GRP_CD_IO {MIO 47} \
+    CONFIG.PCW_SD0_GRP_POW_ENABLE {0} \
+    CONFIG.PCW_SD0_GRP_WP_ENABLE {1} \
+    CONFIG.PCW_SD0_GRP_WP_IO {EMIO} \
+    CONFIG.PCW_SD0_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_SD0_SD0_IO {MIO 40 .. 45} \
+    CONFIG.PCW_SDIO_PERIPHERAL_FREQMHZ {50} \
+    CONFIG.PCW_SDIO_PERIPHERAL_VALID {1} \
+    CONFIG.PCW_SINGLE_QSPI_DATA_MODE {x4} \
+    CONFIG.PCW_TTC0_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_TTC0_TTC0_IO {EMIO} \
+    CONFIG.PCW_TTC_PERIPHERAL_FREQMHZ {50} \
+    CONFIG.PCW_UART1_GRP_FULL_ENABLE {0} \
+    CONFIG.PCW_UART1_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_UART1_UART1_IO {MIO 48 .. 49} \
+    CONFIG.PCW_UART_PERIPHERAL_FREQMHZ {100} \
+    CONFIG.PCW_UART_PERIPHERAL_VALID {1} \
+    CONFIG.PCW_UIPARAM_ACT_DDR_FREQ_MHZ {533.333374} \
+    CONFIG.PCW_UIPARAM_DDR_BOARD_DELAY0 {0.176} \
+    CONFIG.PCW_UIPARAM_DDR_BOARD_DELAY1 {0.159} \
+    CONFIG.PCW_UIPARAM_DDR_BOARD_DELAY2 {0.162} \
+    CONFIG.PCW_UIPARAM_DDR_BOARD_DELAY3 {0.187} \
+    CONFIG.PCW_UIPARAM_DDR_DQS_TO_CLK_DELAY_0 {-0.073} \
+    CONFIG.PCW_UIPARAM_DDR_DQS_TO_CLK_DELAY_1 {-0.034} \
+    CONFIG.PCW_UIPARAM_DDR_DQS_TO_CLK_DELAY_2 {-0.03} \
+    CONFIG.PCW_UIPARAM_DDR_DQS_TO_CLK_DELAY_3 {-0.082} \
+    CONFIG.PCW_UIPARAM_DDR_FREQ_MHZ {525} \
+    CONFIG.PCW_UIPARAM_DDR_PARTNO {MT41K128M16 JT-125} \
+    CONFIG.PCW_UIPARAM_DDR_TRAIN_DATA_EYE {1} \
+    CONFIG.PCW_UIPARAM_DDR_TRAIN_READ_GATE {1} \
+    CONFIG.PCW_UIPARAM_DDR_TRAIN_WRITE_LEVEL {1} \
+    CONFIG.PCW_USB0_PERIPHERAL_ENABLE {1} \
+    CONFIG.PCW_USB0_RESET_ENABLE {1} \
+    CONFIG.PCW_USB0_RESET_IO {MIO 46} \
+    CONFIG.PCW_USB0_USB0_IO {MIO 28 .. 39} \
+    CONFIG.PCW_USB_RESET_ENABLE {1} \
+    CONFIG.PCW_USB_RESET_SELECT {Share reset pin} \
+    CONFIG.PCW_USE_M_AXI_GP0 {1} \
+  ] $processing_system7_0
+
+
+  # Create instance: APU_0, and set properties
+  set block_name APU
+  set block_cell_name APU_0
+  if { [catch {set APU_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   } elseif { $APU_0 eq "" } {
+     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
+     return 1
+   }
+  
+  # Create instance: apu_ctrl, and set properties
+  set apu_ctrl [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_bram_ctrl:4.1 apu_ctrl ]
+  set_property CONFIG.SINGLE_PORT_BRAM {1} $apu_ctrl
+
+
+  # Create instance: rst_ps7_0_100M, and set properties
+  set rst_ps7_0_100M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ps7_0_100M ]
+
+  # Create instance: apu_addr_slice, and set properties
+  set apu_addr_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 apu_addr_slice ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {12} \
+    CONFIG.DIN_TO {2} \
+    CONFIG.DIN_WIDTH {13} \
+  ] $apu_addr_slice
+
+
+  # Create instance: axi_smc, and set properties
+  set axi_smc [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc ]
+  set_property CONFIG.NUM_SI {1} $axi_smc
+
+
+  # Create interface connections
+  connect_bd_intf_net -intf_net axi_smc_M00_AXI [get_bd_intf_pins axi_smc/M00_AXI] [get_bd_intf_pins apu_ctrl/S_AXI]
+  connect_bd_intf_net -intf_net processing_system7_0_DDR [get_bd_intf_ports DDR] [get_bd_intf_pins processing_system7_0/DDR]
+  connect_bd_intf_net -intf_net processing_system7_0_FIXED_IO [get_bd_intf_ports FIXED_IO] [get_bd_intf_pins processing_system7_0/FIXED_IO]
+  connect_bd_intf_net -intf_net processing_system7_0_M_AXI_GP0 [get_bd_intf_pins processing_system7_0/M_AXI_GP0] [get_bd_intf_pins axi_smc/S00_AXI]
+
+  # Create port connections
+  connect_bd_net -net AC_GPIO1_1  [get_bd_ports AC_GPIO1] \
+  [get_bd_pins APU_0/AC_GPIO1]
+  connect_bd_net -net AC_GPIO2_1  [get_bd_ports AC_GPIO2] \
+  [get_bd_pins APU_0/AC_GPIO2]
+  connect_bd_net -net AC_GPIO3_1  [get_bd_ports AC_GPIO3] \
+  [get_bd_pins APU_0/AC_GPIO3]
+  connect_bd_net -net APU_0_AC_ADR0  [get_bd_pins APU_0/AC_ADR0] \
+  [get_bd_ports AC_ADR0]
+  connect_bd_net -net APU_0_AC_ADR1  [get_bd_pins APU_0/AC_ADR1] \
+  [get_bd_ports AC_ADR1]
+  connect_bd_net -net APU_0_AC_GPIO0  [get_bd_pins APU_0/AC_GPIO0] \
+  [get_bd_ports AC_GPIO0]
+  connect_bd_net -net APU_0_AC_MCLK  [get_bd_pins APU_0/AC_MCLK] \
+  [get_bd_ports AC_MCLK]
+  connect_bd_net -net APU_0_AC_SCK  [get_bd_pins APU_0/AC_SCK] \
+  [get_bd_ports AC_SCK]
+  connect_bd_net -net APU_0_data_out  [get_bd_pins APU_0/data_out] \
+  [get_bd_pins apu_ctrl/bram_rddata_a]
+  connect_bd_net -net Net  [get_bd_ports AC_SDA] \
+  [get_bd_pins APU_0/AC_SDA]
+  connect_bd_net -net apu_addr_slice_Dout  [get_bd_pins apu_addr_slice/Dout] \
+  [get_bd_pins APU_0/addr]
+  connect_bd_net -net apu_ctrl_bram_addr_a  [get_bd_pins apu_ctrl/bram_addr_a] \
+  [get_bd_pins apu_addr_slice/Din]
+  connect_bd_net -net apu_ctrl_bram_en_a  [get_bd_pins apu_ctrl/bram_en_a] \
+  [get_bd_pins APU_0/en]
+  connect_bd_net -net apu_ctrl_bram_we_a  [get_bd_pins apu_ctrl/bram_we_a] \
+  [get_bd_pins APU_0/we]
+  connect_bd_net -net apu_ctrl_bram_wrdata_a  [get_bd_pins apu_ctrl/bram_wrdata_a] \
+  [get_bd_pins APU_0/data_in]
+  connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
+  [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
+  [get_bd_pins rst_ps7_0_100M/slowest_sync_clk] \
+  [get_bd_pins apu_ctrl/s_axi_aclk] \
+  [get_bd_pins APU_0/clk] \
+  [get_bd_pins axi_smc/aclk]
+  connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
+  [get_bd_pins rst_ps7_0_100M/ext_reset_in]
+  connect_bd_net -net rst_ps7_0_100M_interconnect_aresetn  [get_bd_pins rst_ps7_0_100M/interconnect_aresetn] \
+  [get_bd_pins APU_0/rst]
+  connect_bd_net -net rst_ps7_0_100M_peripheral_aresetn  [get_bd_pins rst_ps7_0_100M/peripheral_aresetn] \
+  [get_bd_pins apu_ctrl/s_axi_aresetn] \
+  [get_bd_pins axi_smc/aresetn]
+
+  # Create address segments
+  assign_bd_address -offset 0x40000000 -range 0x00002000 -target_address_space [get_bd_addr_spaces processing_system7_0/Data] [get_bd_addr_segs apu_ctrl/S_AXI/Mem0] -force
+
+  # Perform GUI Layout
+  regenerate_bd_layout -layout_string {
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"0.600404",
+   "Default View_TopLeft":"-123,-115",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:21.0 TLS
+#  -string -flagsOSRD
+preplace port DDR -pg 1 -lvl 6 -x 1740 -y 80 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 6 -x 1740 -y 100 -defaultsOSRD
+preplace port port-id_AC_ADR0 -pg 1 -lvl 6 -x 1740 -y 450 -defaultsOSRD
+preplace port port-id_AC_ADR1 -pg 1 -lvl 6 -x 1740 -y 470 -defaultsOSRD
+preplace port port-id_AC_GPIO0 -pg 1 -lvl 6 -x 1740 -y 490 -defaultsOSRD
+preplace port port-id_AC_GPIO1 -pg 1 -lvl 0 -x 0 -y 640 -defaultsOSRD
+preplace port port-id_AC_GPIO2 -pg 1 -lvl 0 -x 0 -y 660 -defaultsOSRD
+preplace port port-id_AC_GPIO3 -pg 1 -lvl 0 -x 0 -y 680 -defaultsOSRD
+preplace port port-id_AC_MCLK -pg 1 -lvl 6 -x 1740 -y 510 -defaultsOSRD
+preplace port port-id_AC_SCK -pg 1 -lvl 6 -x 1740 -y 530 -defaultsOSRD
+preplace port port-id_AC_SDA -pg 1 -lvl 6 -x 1740 -y 550 -defaultsOSRD
+preplace inst processing_system7_0 -pg 1 -lvl 1 -x 250 -y 160 -defaultsOSRD
+preplace inst APU_0 -pg 1 -lvl 5 -x 1570 -y 510 -defaultsOSRD
+preplace inst apu_ctrl -pg 1 -lvl 3 -x 980 -y 610 -defaultsOSRD
+preplace inst rst_ps7_0_100M -pg 1 -lvl 1 -x 250 -y 430 -defaultsOSRD
+preplace inst apu_addr_slice -pg 1 -lvl 4 -x 1290 -y 580 -defaultsOSRD
+preplace inst axi_smc -pg 1 -lvl 2 -x 640 -y 370 -defaultsOSRD
+preplace netloc AC_GPIO1_1 1 0 5 NJ 640 500J 470 NJ 470 NJ 470 NJ
+preplace netloc AC_GPIO2_1 1 0 5 NJ 660 NJ 660 780J 490 NJ 490 NJ
+preplace netloc AC_GPIO3_1 1 0 5 NJ 680 NJ 680 810J 500 NJ 500 1400J
+preplace netloc APU_0_AC_ADR0 1 5 1 NJ 450
+preplace netloc APU_0_AC_ADR1 1 5 1 NJ 470
+preplace netloc APU_0_AC_GPIO0 1 5 1 NJ 490
+preplace netloc APU_0_AC_MCLK 1 5 1 NJ 510
+preplace netloc APU_0_AC_SCK 1 5 1 NJ 530
+preplace netloc APU_0_data_out 1 3 3 1160J 660 NJ 660 1720
+preplace netloc Net 1 5 1 NJ 550
+preplace netloc apu_addr_slice_Dout 1 4 1 1410J 570n
+preplace netloc apu_ctrl_bram_addr_a 1 3 1 N 580
+preplace netloc apu_ctrl_bram_en_a 1 3 2 N 640 1400J
+preplace netloc apu_ctrl_bram_we_a 1 3 2 1150 520 1400J
+preplace netloc apu_ctrl_bram_wrdata_a 1 3 2 1170 650 1410J
+preplace netloc processing_system7_0_FCLK_CLK0 1 0 5 20 530 480 460 800 430 NJ 430 NJ
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 2 30 320 470
+preplace netloc rst_ps7_0_100M_interconnect_aresetn 1 1 4 NJ 450 NJ 450 NJ 450 N
+preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 1 2 490 630 N
+preplace netloc axi_smc_M00_AXI 1 2 1 790 370n
+preplace netloc processing_system7_0_DDR 1 1 5 NJ 80 NJ 80 NJ 80 NJ 80 NJ
+preplace netloc processing_system7_0_FIXED_IO 1 1 5 NJ 100 NJ 100 NJ 100 NJ 100 NJ
+preplace netloc processing_system7_0_M_AXI_GP0 1 1 1 490 160n
+levelinfo -pg 1 0 250 640 980 1290 1570 1740
+pagesize -pg 1 -db -bbox -sgen -120 0 1860 720
+"
+}
+
+  # Restore current instance
+  current_bd_instance $oldCurInst
+
+  validate_bd_design
+  save_bd_design
+  close_bd_design $design_name 
+}
+# End of cr_bd_system()
+
+cr_bd_system ""
+set_property REGISTERED_WITH_MANAGER "1" [get_files system.bd ] 
+set_property SYNTH_CHECKPOINT_MODE "Hierarchical" [get_files system.bd ] 
+
+#call make_wrapper to create wrapper files
+if { [get_property IS_LOCKED [ get_files -norecurse [list system.bd]] ] == 1  } {
+  import_files -fileset sources_1 [file normalize "${origin_dir}/vivado/zedboard_apu.gen/sources_1/bd/system/hdl/system_wrapper.vhd" ]
+} else {
+  set wrapper_path [make_wrapper -fileset sources_1 -files [ get_files -norecurse [list system.bd]] -top]
+  add_files -norecurse -fileset sources_1 $wrapper_path
+}
+
 
 set idrFlowPropertiesConstraints ""
 catch {

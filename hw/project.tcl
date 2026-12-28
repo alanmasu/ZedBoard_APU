@@ -32,4 +32,5 @@ set vivado_min      2019.2
 # is set, prj::sim_all also writes, for each
 # simulation set, only these lines of its log, to compare two runs test by
 # test. Empty: only the whole logs.
-set sim_result_lines ""
+# APU_tb prints "Test #N: OK" or "Test #N: FAILED" (hw/src/sim/common/common.svh)
+set sim_result_lines {^Test #[0-9]+: (OK|FAILED)}

@@ -57,11 +57,12 @@ Commit messages follow the [Conventional Commits cheat sheet by qoomon](https://
 | `docs` | Documentation only |
 | `build` | Build system, toolchain, dependencies, version bumps |
 | `ops` | CI/CD, deployment, infrastructure |
-| `chore` | Anything else (`.gitignore`, housekeeping) |
+| `chore` | Anything else (`.gitignore`, waveform configurations `.wcfg`, housekeeping) |
 
 - Description: imperative, lowercase, no final period: `fix(rtl/timer): correct the capture`.
 - Scope is optional: put it when it helps to read the history, leave it out when it adds nothing. When present, it is the area the commit touches, from the table in [Areas](#areas), optionally followed by a part of it after a `/`: `rtl`, `rtl/<ip>`, `fw/<app>`, `sw/driver`. A commit that touches several areas, or none in particular (README, `.gitignore`), has no scope. Never an issue number: issues are linked in the footer.
 - Breaking change: `!` before the colon (`feat(rtl)!: ...`) and a `BREAKING CHANGE:` footer if the description is not enough.
+- One kind of file per commit: documentation (README, CONTRIBUTING), configuration files (`.gitignore`, the settings of the tools) and sources go in separate commits, even when they belong to the same change, so that each one can be reviewed and reverted on its own.
 
 **Exceptions**: the first commit may be `Initial commit` (GitHub's default). Merge and revert commits keep the messages git creates (`Merge branch '...'`, `Revert "..."`). The commits made by the scripts of the template keep their own message: `make release` commits `feat(<ip>): release <M.m>`.
 
