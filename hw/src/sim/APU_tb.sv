@@ -35,83 +35,43 @@ module APU_tb;
     `define APU_VIP dut.system_i.processing_system7_0.inst
     `define APU_CORE dut.system_i.APU_0.U0
     `include "apu.svh"
-    `include "test_STOP.svh"
-    `include "test_NOP.svh"
-    `include "test_LOAD.svh"
 
-    // A shader of one STOP, as the assembler encodes it: enough to check the start
-    // handshake before the shaders of the tests
-    localparam logic [31:0] STOP_ONLY [4] = '{32'hf0000000, 32'h00000000, 32'h00000000, 32'h00000000};
+    // ------------------------------------------------------------------
+    // Common to all the tests
+    // ------------------------------------------------------------------
 
     // The longest time a shader of these tests may take
     localparam time SHADER_TIMEOUT = 100us;
 
-    // A grain: 128 words of param_mem, 256 samples, 32 rows of the a-ram
+    // Units:
+    // - a sample is 16 bits, signed;
+    // - a word is 32 bits, so 2 samples: one position of param_mem, one cell
+    //   of a BRAM of the a-ram;
+    // - a row of the a-ram is one word of each of its 4 BRAMs, so 4 words or
+    //   8 samples;
+    // - a grain is 256 samples of one channel, 5.3 ms at 48 kHz, so 128 words
+    //   or 32 rows.
+    // Buffer starts are rows, buffer and operation lengths are words.
     localparam int GRAIN_WORDS = 128;
     localparam int GRAIN_SAMPLES = 2 * GRAIN_WORDS;
-    localparam int GRAIN_ROWS = GRAIN_SAMPLES / APU_ARAM_ROW_SAMPLES;
+    localparam int GRAIN_ROWS = GRAIN_WORDS / APU_ARAM_ROW_WORDS;
 
-    // Where the tests put test_LOAD in shader_mem: not at 0, so that the start
-    // address of the control word is checked too
-    localparam int TEST_LOAD_ADDR = 16;
+    localparam real PI = 3.14159265358979;
 
-    // Sample n of a sine wave, 16-bit signed: deterministic data that looks
-    // like audio
+    // Sample n of a sine wave: deterministic data that looks like audio.
+    // period is in samples.
     function automatic logic [15:0] sine(input int n, input int period, input int amplitude);
-        return 16'($rtoi(amplitude * $sin(2.0 * 3.14159265358979 * n / period)));
+        return 16'($rtoi(amplitude * $sin(2.0 * PI * n / period)));
     endfunction
 
-    // Runs test_LOAD on a grain of a sine wave, written in param positions
-    // 0-127 of the left channel: LOAD reads only those, and the APU skips the
-    // right channel after it. The grain goes to the rows from op_start of the
-    // ring buffer of buf_rows rows from buf_start, and wraps at its end. The
-    // check covers the whole ring and the row before and after it: the rows
-    // outside the grain must still be 0, as after the configuration.
-    task automatic run_test_load(input int buf_start, input int buf_rows, input int op_start, input int period, input int amplitude);
+    // Starts the shader at addr and waits until it ends: checks that the APU
+    // becomes busy, then idle again
+    task automatic run_shader(input string name, input int addr);
         bit ok;
-        int row;
-        int first;
-        int last;
-        logic [15:0] expected [int];
-        logic [15:0] want;
-        for (int k = 0; k < GRAIN_WORDS; k++) begin
-            apu_write(APU_PARAM_LEFT + k, {sine(2 * k + 1, period, amplitude), sine(2 * k, period, amplitude)});
-        end
-        // Buffer lengths are in words, 4 in a row
-        apu_set_param(TEST_LOAD_BUF_START, buf_start, buf_start);
-        apu_set_param(TEST_LOAD_BUF_LEN, 4 * buf_rows, 4 * buf_rows);
-        apu_set_param(TEST_LOAD_OP_START, op_start, op_start);
-        apu_set_param(TEST_LOAD_OP_LEN, GRAIN_WORDS, GRAIN_WORDS);
-        apu_start_shader(TEST_LOAD_ADDR, SHADER_TIMEOUT, ok);
-        check("APU busy after START", ok, 1'b1);
+        apu_start_shader(addr, SHADER_TIMEOUT, ok);
+        check({name, ": APU busy after START"}, ok, 1'b1);
         apu_wait_idle(SHADER_TIMEOUT, ok);
-        check("APU idle after test_LOAD", ok, 1'b1);
-
-        // Where each sample of the grain must be, as an index of a-ram samples
-        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
-            row = op_start + n / APU_ARAM_ROW_SAMPLES;
-            if (row >= buf_start + buf_rows) begin
-                row = row - buf_rows;
-            end
-            expected[row * APU_ARAM_ROW_SAMPLES + n % APU_ARAM_ROW_SAMPLES] = sine(n, period, amplitude);
-        end
-
-        // Only the first wrong sample is reported, to keep the result on one
-        // readable line
-        first = (buf_start - 1) * APU_ARAM_ROW_SAMPLES;
-        last = (buf_start + buf_rows + 1) * APU_ARAM_ROW_SAMPLES - 1;
-        for (int i = first; i <= last; i++) begin
-            if (expected.exists(i)) begin
-                want = expected[i];
-            end else begin
-                want = 16'h0000;
-            end
-            if (aram_sample(i) !== want) begin
-                check($sformatf("a-ram sample %0d (row %0d)", i, i / APU_ARAM_ROW_SAMPLES), aram_sample(i), want);
-                break;
-            end
-        end
-        test_end();
+        check({name, ": APU idle at the end"}, ok, 1'b1);
     endtask
 
     // The PS out of reset, then the reset of the PL, as the FSBL does on the board
@@ -130,41 +90,64 @@ module APU_tb;
         #1us;
     endtask
 
+    // ------------------------------------------------------------------
+    // Tests 1-5: access to the APU, shader test_STOP (one STOP)
+    // ------------------------------------------------------------------
+
+    `include "test_STOP.svh"
+
     // Test 1: the first and the last word of shader_mem, written and read back
     task automatic test_shader_mem();
+        localparam logic [31:0] FIRST_WORD = 32'h1234_5678;
+        localparam logic [31:0] LAST_WORD = 32'h9abc_def0;
+        localparam int LAST = APU_SHADER_WORDS - 1;
         logic [31:0] data;
-        apu_write(APU_SHADER_MEM, 32'h1234_5678);
-        apu_write(APU_SHADER_MEM + APU_SHADER_WORDS - 1, 32'h9abc_def0);
+        // 1. write the two words
+        apu_write(APU_SHADER_MEM, FIRST_WORD);
+        apu_write(APU_SHADER_MEM + LAST, LAST_WORD);
+        // 2. read them back
         apu_read(APU_SHADER_MEM, data);
-        check("shader_mem[0]", data, 32'h1234_5678);
-        apu_read(APU_SHADER_MEM + APU_SHADER_WORDS - 1, data);
-        check("shader_mem[1021]", data, 32'h9abc_def0);
+        check("shader_mem[0]", data, FIRST_WORD);
+        apu_read(APU_SHADER_MEM + LAST, data);
+        check($sformatf("shader_mem[%0d]", LAST), data, LAST_WORD);
         test_end();
     endtask
 
     // Test 2: apu_set_param writes both channels, at the first and the last position
     task automatic test_set_param();
+        localparam int LAST = APU_PARAM_WORDS - 1;
+        // A different value for each channel and position
+        localparam logic [31:0] FIRST_LEFT = 32'h1111_0001;
+        localparam logic [31:0] FIRST_RIGHT = 32'h2222_0001;
+        localparam logic [31:0] LAST_LEFT = 32'h1111_01ff;
+        localparam logic [31:0] LAST_RIGHT = 32'h2222_01ff;
         logic [31:0] data;
-        apu_set_param(0, 32'h1111_0001, 32'h2222_0001);
-        apu_set_param(APU_PARAM_WORDS - 1, 32'h1111_01ff, 32'h2222_01ff);
+        // 1. write both positions
+        apu_set_param(0, FIRST_LEFT, FIRST_RIGHT);
+        apu_set_param(LAST, LAST_LEFT, LAST_RIGHT);
+        // 2. read back each channel
         apu_read(APU_PARAM_LEFT, data);
-        check("param_mem_left[0]", data, 32'h1111_0001);
+        check("param_mem_left[0]", data, FIRST_LEFT);
         apu_read(APU_PARAM_RIGHT, data);
-        check("param_mem_right[0]", data, 32'h2222_0001);
-        apu_read(APU_PARAM_LEFT + APU_PARAM_WORDS - 1, data);
-        check("param_mem_left[511]", data, 32'h1111_01ff);
-        apu_read(APU_PARAM_RIGHT + APU_PARAM_WORDS - 1, data);
-        check("param_mem_right[511]", data, 32'h2222_01ff);
+        check("param_mem_right[0]", data, FIRST_RIGHT);
+        apu_read(APU_PARAM_LEFT + LAST, data);
+        check($sformatf("param_mem_left[%0d]", LAST), data, LAST_LEFT);
+        apu_read(APU_PARAM_RIGHT + LAST, data);
+        check($sformatf("param_mem_right[%0d]", LAST), data, LAST_RIGHT);
         test_end();
     endtask
 
     // Test 3: apu_load_shader writes the words of a shader from an address
     task automatic test_load_shader();
+        // Not 0, so that the offset of the address is checked too
+        localparam int ADDR = 10;
         logic [31:0] data;
-        apu_load_shader(10, TEST_STOP_WORDS);
+        // 1. write the shader
+        apu_load_shader(ADDR, TEST_STOP_WORDS);
+        // 2. read back each word
         foreach (TEST_STOP_WORDS[i]) begin
-            apu_read(APU_SHADER_MEM + 10 + i, data);
-            check($sformatf("shader_mem[%0d]", 10 + i), data, TEST_STOP_WORDS[i]);
+            apu_read(APU_SHADER_MEM + ADDR + i, data);
+            check($sformatf("shader_mem[%0d]", ADDR + i), data, TEST_STOP_WORDS[i]);
         end
         test_end();
     endtask
@@ -179,37 +162,250 @@ module APU_tb;
 
     // Test 5: apu_start_shader runs a shader of one STOP, and the APU becomes idle
     task automatic test_start_handshake();
-        bit ok;
-        apu_load_shader(0, TEST_STOP_WORDS);
-        apu_start_shader(0, SHADER_TIMEOUT, ok);
-        check("APU busy after START", ok, 1'b1);
-        apu_wait_idle(SHADER_TIMEOUT, ok);
-        check("APU idle after the shader", ok, 1'b1);
+        localparam int ADDR = 0;
+        // 1. write the shader
+        apu_load_shader(ADDR, TEST_STOP_WORDS);
+        // 2. run it
+        run_shader("test_STOP", ADDR);
         test_end();
     endtask
+
+    // ------------------------------------------------------------------
+    // Test 6: NOP, shader test_NOP (a NOP, then a STOP)
+    // ------------------------------------------------------------------
+
+    `include "test_NOP.svh"
 
     // Test 6: a NOP does nothing, and the STOP after it ends the shader
     task automatic test_nop();
-        bit ok;
-        apu_load_shader(0, TEST_NOP_WORDS);
-        apu_start_shader(0, SHADER_TIMEOUT, ok);
-        check("APU busy after START", ok, 1'b1);
-        apu_wait_idle(SHADER_TIMEOUT, ok);
-        check("APU idle after the NOP and the STOP", ok, 1'b1);
+        localparam int ADDR = 0;
+        // 1. write the shader
+        apu_load_shader(ADDR, TEST_NOP_WORDS);
+        // 2. run it: it must end
+        run_shader("test_NOP", ADDR);
         test_end();
     endtask
 
-    task automatic test_load();
-        // Load test_LOAD into shader_mem, so that the tests can run it
-        apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
+    // ------------------------------------------------------------------
+    // Tests 7-8: LOAD, shader test_LOAD (a LOAD, then a STOP)
+    // ------------------------------------------------------------------
 
-        // Test 7: test_LOAD writes a grain into a ring buffer as large as the grain
-        run_test_load(64, GRAIN_ROWS, 64, 64, 20000);
-        // Test 8: test_LOAD writes a grain that starts 8 rows before the end of a
-        // ring buffer of 48 rows, so the grain wraps to the start of the ring
-        run_test_load(128, 48, 128 + 40, 32, 12000);
+    `include "test_LOAD.svh"
+
+    // Where test_LOAD goes in shader_mem: not at 0, so that the start address
+    // in the control word is checked too
+    localparam int TEST_LOAD_ADDR = 16;
+
+    // Loads a sine grain into the a-ram with test_LOAD, as the ARM will do.
+    // test_LOAD must be in shader_mem. The grain goes into the ring of
+    // buf_rows rows from buf_start, starting at row op_start.
+    task automatic load_grain(input int buf_start, input int buf_rows, input int op_start, input int period, input int amplitude);
+        // 1. write the grain in param_mem, positions 0-127. Left channel
+        //    only: after a LOAD the APU skips the right one.
+        for (int k = 0; k < GRAIN_WORDS; k++) begin
+            apu_write(APU_PARAM_LEFT + k, {sine(2 * k + 1, period, amplitude), sine(2 * k, period, amplitude)});
+        end
+
+        // 2. set the parameters of the shader
+        apu_set_param(TEST_LOAD_BUF_START, buf_start, buf_start);
+        apu_set_param(TEST_LOAD_BUF_LEN, buf_rows * APU_ARAM_ROW_WORDS, buf_rows * APU_ARAM_ROW_WORDS);
+        apu_set_param(TEST_LOAD_OP_START, op_start, op_start);
+        apu_set_param(TEST_LOAD_OP_LEN, GRAIN_WORDS, GRAIN_WORDS);
+
+        // 3. run the shader
+        run_shader("test_LOAD", TEST_LOAD_ADDR);
     endtask
 
+    // One LOAD test: loads a grain, then checks the a-ram
+    task automatic run_test_load(input int buf_start, input int buf_rows, input int op_start, input int period, input int amplitude);
+        int row;
+        int first;
+        int last;
+        logic [15:0] expected [int];
+        logic [15:0] want;
+
+        load_grain(buf_start, buf_rows, op_start, period, amplitude);
+
+        // Check the a-ram
+        // 1. where each sample must be: from op_start, back to buf_start at
+        //    the end of the ring
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            row = op_start + n / APU_ARAM_ROW_SAMPLES;
+            if (row >= buf_start + buf_rows) begin
+                row = row - buf_rows;
+            end
+            expected[row * APU_ARAM_ROW_SAMPLES + n % APU_ARAM_ROW_SAMPLES] = sine(n, period, amplitude);
+        end
+        // 2. compare the ring and the rows around it: outside the grain, 0.
+        //    Only the first wrong sample is reported.
+        first = (buf_start - 1) * APU_ARAM_ROW_SAMPLES;
+        last = (buf_start + buf_rows + 1) * APU_ARAM_ROW_SAMPLES - 1;
+        for (int i = first; i <= last; i++) begin
+            if (expected.exists(i)) begin
+                want = expected[i];
+            end else begin
+                want = 16'h0000;
+            end
+            if (aram_sample(i) !== want) begin
+                check($sformatf("a-ram sample %0d (row %0d)", i, i / APU_ARAM_ROW_SAMPLES), aram_sample(i), want);
+                break;
+            end
+        end
+        test_end();
+    endtask
+
+    // Tests 7 and 8. The rows are free choices: away from row 0, so that the
+    // row before the ring can be checked too, and apart from each other.
+    // Each test has its own sine wave, so that what test 7 leaves cannot pass
+    // for the grain of test 8.
+    task automatic test_load();
+        // Load the shader into shader_mem
+        apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
+
+        // Test 7: a ring as large as the grain, rows 64-95, written from its
+        // first row
+        begin
+            localparam int T7_BUF_START = 64;
+            localparam int T7_BUF_ROWS = GRAIN_ROWS;
+            localparam int T7_OP_START = T7_BUF_START;
+            localparam int T7_PERIOD = 64;
+            localparam int T7_AMPLITUDE = 20000;
+            run_test_load(T7_BUF_START, T7_BUF_ROWS, T7_OP_START, T7_PERIOD, T7_AMPLITUDE);
+        end
+
+        // Test 8: a ring of 48 rows, 128-175, written from row 168, 8 rows
+        // before its end. Rows 168-175 get the first 8 rows of the grain,
+        // rows 128-151 the other 24, rows 152-167 stay 0.
+        begin
+            localparam int T8_BUF_START = 128;
+            localparam int T8_BUF_ROWS = 48;
+            localparam int T8_OP_START = T8_BUF_START + T8_BUF_ROWS - 8;
+            localparam int T8_PERIOD = 32;
+            localparam int T8_AMPLITUDE = 12000;
+            run_test_load(T8_BUF_START, T8_BUF_ROWS, T8_OP_START, T8_PERIOD, T8_AMPLITUDE);
+        end
+    endtask
+
+    // ------------------------------------------------------------------
+    // Test 9: VPU, shader test_VPU (the 7 operations, then a STOP)
+    // ------------------------------------------------------------------
+
+    `include "test_VPU.svh"
+
+    // After test_LOAD, which test 9 also uses
+    localparam int TEST_VPU_ADDR = TEST_LOAD_ADDR + TEST_LOAD_LEN;
+
+    // What the VPU computes on the sample number n of a grain, from a and b
+    // (b is the scalar for the scalar operations). From vpu.vhd and the
+    // vpu_dsp IP:
+    // - ADD and SUB keep the low 16 bits: no saturation, the result wraps
+    //   around;
+    // - MUL is Q8.8: the product is shifted right by 8, with its sign, and
+    //   keeps 16 bits;
+    // - MULC adds the even samples and multiplies the odd ones.
+    function automatic logic [15:0] vpu_model(input string op, input int n, input logic signed [15:0] a, input logic signed [15:0] b);
+        logic signed [31:0] product;
+        product = a * b;
+        case (op)
+            "ADD": return a + b;
+            "SUB": return a - b;
+            "MUL": return product[23:8];
+            default: begin
+                if (n % 2 == 0) begin
+                    return a + b;
+                end
+                return product[23:8];
+            end
+        endcase
+    endfunction
+
+    // Checks the grain at the row out against vpu_model, computed from the
+    // grains at the rows in1 and in2. For a scalar operation in2 is -1 and b
+    // is scalar. Only the first wrong sample is reported.
+    task automatic check_vpu_output(input string name, input string op, input int out, input int in1, input int in2, input logic [15:0] scalar);
+        logic [15:0] b;
+        logic [15:0] want;
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            if (in2 < 0) begin
+                b = scalar;
+            end else begin
+                b = aram_sample(in2 * APU_ARAM_ROW_SAMPLES + n);
+            end
+            want = vpu_model(op, n, aram_sample(in1 * APU_ARAM_ROW_SAMPLES + n), b);
+            if (aram_sample(out * APU_ARAM_ROW_SAMPLES + n) !== want) begin
+                check($sformatf("%s: sample %0d", name, n), aram_sample(out * APU_ARAM_ROW_SAMPLES + n), want);
+                break;
+            end
+        end
+    endtask
+
+    // Test 9: every operation of the VPU on two sine grains, each into its
+    // own output buffer. Reuses test_LOAD and load_grain of tests 7-8 to load
+    // the inputs.
+    task automatic test_vpu();
+        // The buffers, one grain each, after those of the LOAD tests: the two
+        // inputs, then the seven outputs one after the other
+        localparam int IN1 = 256;
+        localparam int IN2 = IN1 + GRAIN_ROWS;
+        localparam int OUT_ADD_VEC = IN2 + GRAIN_ROWS;
+        localparam int OUT_SUB_VECTOR = OUT_ADD_VEC + GRAIN_ROWS;
+        localparam int OUT_MUL_VECTOR = OUT_SUB_VECTOR + GRAIN_ROWS;
+        localparam int OUT_MULC_VECTOR = OUT_MUL_VECTOR + GRAIN_ROWS;
+        localparam int OUT_ADD_SCALAR = OUT_MULC_VECTOR + GRAIN_ROWS;
+        localparam int OUT_SUB_SCALAR = OUT_ADD_SCALAR + GRAIN_ROWS;
+        localparam int OUT_MUL_SCALAR = OUT_SUB_SCALAR + GRAIN_ROWS;
+        // The inputs: amplitudes whose sums and products go past 16 bits, so
+        // the test covers the wrap around
+        localparam int IN1_PERIOD = 64;
+        localparam int IN1_AMPLITUDE = 20000;
+        localparam int IN2_PERIOD = 32;
+        localparam int IN2_AMPLITUDE = 16000;
+        // The scalars: 1000 and 3000 move the samples up and down; 1.5 in Q8.8
+        // keeps 20000 * 1.5 inside 16 bits
+        localparam logic [15:0] SCALAR_ADD = 16'd1000;
+        localparam logic [15:0] SCALAR_SUB = 16'd3000;
+        localparam logic [15:0] SCALAR_MUL = 16'h0180;
+
+        // 1. load the two inputs with test_LOAD of tests 7-8, one grain per
+        //    run, as the ARM will do
+        apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
+        load_grain(IN1, GRAIN_ROWS, IN1, IN1_PERIOD, IN1_AMPLITUDE);
+        load_grain(IN2, GRAIN_ROWS, IN2, IN2_PERIOD, IN2_AMPLITUDE);
+
+        // 2. write the shader
+        apu_load_shader(TEST_VPU_ADDR, TEST_VPU_WORDS);
+
+        // 3. set the parameters. Both channels get the same values: the right
+        //    pass writes the same results again.
+        apu_set_param(TEST_VPU_IN1_START, IN1, IN1);
+        apu_set_param(TEST_VPU_IN2_START, IN2, IN2);
+        apu_set_param(TEST_VPU_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        apu_set_param(TEST_VPU_OUT_ADD_VEC, OUT_ADD_VEC, OUT_ADD_VEC);
+        apu_set_param(TEST_VPU_OUT_SUB_VECTOR, OUT_SUB_VECTOR, OUT_SUB_VECTOR);
+        apu_set_param(TEST_VPU_OUT_MUL_VECTOR, OUT_MUL_VECTOR, OUT_MUL_VECTOR);
+        apu_set_param(TEST_VPU_OUT_MULC_VECTOR, OUT_MULC_VECTOR, OUT_MULC_VECTOR);
+        apu_set_param(TEST_VPU_OUT_ADD_SCALAR, OUT_ADD_SCALAR, OUT_ADD_SCALAR);
+        apu_set_param(TEST_VPU_OUT_SUB_SCALAR, OUT_SUB_SCALAR, OUT_SUB_SCALAR);
+        apu_set_param(TEST_VPU_OUT_MUL_SCALAR, OUT_MUL_SCALAR, OUT_MUL_SCALAR);
+        apu_set_param(TEST_VPU_SCALAR_ADD, SCALAR_ADD, SCALAR_ADD);
+        apu_set_param(TEST_VPU_SCALAR_SUB, SCALAR_SUB, SCALAR_SUB);
+        apu_set_param(TEST_VPU_SCALAR_MUL, SCALAR_MUL, SCALAR_MUL);
+
+        // 4. run the shader
+        run_shader("test_VPU", TEST_VPU_ADDR);
+
+        // 5. check each output against the model
+        check_vpu_output("ADD_VEC", "ADD", OUT_ADD_VEC, IN1, IN2, 16'h0);
+        check_vpu_output("SUB_VECTOR", "SUB", OUT_SUB_VECTOR, IN1, IN2, 16'h0);
+        check_vpu_output("MUL_VECTOR", "MUL", OUT_MUL_VECTOR, IN1, IN2, 16'h0);
+        check_vpu_output("MULC_VECTOR", "MULC", OUT_MULC_VECTOR, IN1, IN2, 16'h0);
+        check_vpu_output("ADD_SCALAR", "ADD", OUT_ADD_SCALAR, IN1, -1, SCALAR_ADD);
+        check_vpu_output("SUB_SCALAR", "SUB", OUT_SUB_SCALAR, IN1, -1, SCALAR_SUB);
+        check_vpu_output("MUL_SCALAR", "MUL", OUT_MUL_SCALAR, IN1, -1, SCALAR_MUL);
+        test_end();
+    endtask
+
+    // ------------------------------------------------------------------
 
     initial begin
         reset_system();
@@ -218,12 +414,13 @@ module APU_tb;
         test_load_shader();
         test_idle_after_reset();
         test_start_handshake();
-        // // Disabled until issue #46 is fixed: a NOP stops the simulation with an
-        // // index out of range in the AudioCU, and on the board it would leave
-        // // the APU busy for ever
+        // Disabled until issue #46 is fixed: a NOP stops the simulation with an
+        // index out of range in the AudioCU, and on the board it would leave
+        // the APU busy for ever
         // test_nop();
         testN++;
         test_load();
+        test_vpu();
         test_report();
         $finish;
     end

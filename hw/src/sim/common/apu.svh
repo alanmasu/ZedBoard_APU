@@ -99,8 +99,10 @@ task automatic apu_start_shader(input int addr, input time timeout, output bit o
 endtask
 
 // The a-ram: 4 BRAMs of 32-bit words, 2 samples in each word, the first in
-// bits 15:0. Row r holds the samples 8r to 8r+7: 8r and 8r+1 in aram_bram0,
-// 8r+2 and 8r+3 in aram_bram1, and so on. Buffer starts are row numbers.
+// bits 15:0. A row is one word of each BRAM, so 4 words or 8 samples: row r
+// holds the samples 8r to 8r+7, 8r and 8r+1 in aram_bram0, 8r+2 and 8r+3 in
+// aram_bram1, and so on. Buffer starts are rows, lengths are words.
+localparam int APU_ARAM_ROW_WORDS = 4;
 localparam int APU_ARAM_ROW_SAMPLES = 8;
 
 // The path of the behavioral model of the Block Memory Generator inside each
@@ -128,5 +130,31 @@ function automatic logic [15:0] aram_sample(input int n);
     end
     return word[31:16];
 endfunction
+
+// Writes sample number n of the a-ram, into the memory array of the
+// simulation model: for a test that needs data in the a-ram before its shader
+// runs, without a second shader to put it there
+task automatic aram_write_sample(input int n, input logic [15:0] value);
+    int bram;
+    int row;
+    logic [31:0] word;
+    // 1. find the word that holds the sample
+    bram = (n % APU_ARAM_ROW_SAMPLES) / 2;
+    row = n / APU_ARAM_ROW_SAMPLES;
+    // 2. change only its half
+    word = aram_word(bram, row);
+    if (n % 2 == 0) begin
+        word[15:0] = value;
+    end else begin
+        word[31:16] = value;
+    end
+    // 3. write the word back
+    case (bram)
+        0: `APU_CORE.aram_bram0_inst.`APU_ARAM_MODEL.memory[row] = word;
+        1: `APU_CORE.aram_bram1_inst.`APU_ARAM_MODEL.memory[row] = word;
+        2: `APU_CORE.aram_bram2_inst.`APU_ARAM_MODEL.memory[row] = word;
+        default: `APU_CORE.aram_bram3_inst.`APU_ARAM_MODEL.memory[row] = word;
+    endcase
+endtask
 
 `endif // APU_SVH
