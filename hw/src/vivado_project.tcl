@@ -36,8 +36,8 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/APU.vhd"]"\
  "[file normalize "$origin_dir/src/constr/zedboard_apu.xdc"]"\
- "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
  "[file normalize "$origin_dir/src/sim/common/common.svh"]"\
+ "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
  "[file normalize "$origin_dir/src/sim/APU_tb.sv"]"\
  "[file normalize "$origin_dir/src/sim/wcfg/APU_tb_behav.wcfg"]"\
  "[file normalize "$origin_dir/scripts/write_bitstream_pre.tcl"]"\
@@ -434,20 +434,20 @@ if {[string equal [get_filesets -quiet sim_APU_tb] ""]} {
 # Set 'sim_APU_tb' fileset object
 set obj [get_filesets sim_APU_tb]
 set files [list \
- [file normalize "${origin_dir}/src/sim/common/apu.svh"] \
  [file normalize "${origin_dir}/src/sim/common/common.svh"] \
+ [file normalize "${origin_dir}/src/sim/common/apu.svh"] \
  [file normalize "${origin_dir}/src/sim/APU_tb.sv"] \
  [file normalize "${origin_dir}/src/sim/wcfg/APU_tb_behav.wcfg"] \
 ]
 add_files -norecurse -fileset $obj $files
 
 # Set 'sim_APU_tb' fileset file properties for remote files
-set file "$origin_dir/src/sim/common/apu.svh"
+set file "$origin_dir/src/sim/common/common.svh"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
 set_property -name "file_type" -value "Verilog Header" -objects $file_obj
 
-set file "$origin_dir/src/sim/common/common.svh"
+set file "$origin_dir/src/sim/common/apu.svh"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sim_APU_tb] [list "*$file"]]
 set_property -name "file_type" -value "Verilog Header" -objects $file_obj
