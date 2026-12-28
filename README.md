@@ -28,16 +28,29 @@ The APU was designed by Federico G. Rubino and Daniele Mazzon, and is reused in 
 | `hw/src/hdl/apu/` | APU RTL: top entity `APU`, packages and control unit, with `audioIO/`, `memory_controller/` (a-ram multiplexer and BMU), `vpu/` and `zedboard_audio/` |
 | `hw/src/ip/` | catalog IPs of the APU: `aram_bram`, `instr_bram`, `vpu_dsp` |
 | `shaders/examples/` | example shaders of the demo firmware of the original project, as sources |
+| `shaders/tests/` | shaders of the tests, for the testbenches and the bare-metal applications |
+| `local.mk` | rules of the product added to the `Makefile` of the template: the build of the shaders |
 | `tools/shader-toolchain/` | assembler and disassembler of the shaders; `tools/activate` creates its Python environment in `pyEnv/` |
 
 The folders under `hw/src/hdl/apu/` keep the names of `hardware/src/apu/` of the original repository, with `bmu/` merged into `memory_controller/`. All APU files are VHDL 2008 except `APU.vhd`.
+
+The shaders are built into `out/shaders/`, never committed. Every `.shader` of `shaders/tests/` gives `out/shaders/tests/<name>.hex` (for `disassemble.py`), `<name>.svh` for the testbenches and `<name>.h` for the bare-metal applications; every `.shader` of `shaders/examples/` gives `out/shaders/examples/<name>.hex` and `<name>.h`. A header holds the words to write in `shader_mem` (`<NAME>_LEN` of them) and the position in `param_mem` of every parameter, all prefixed with the name of the shader; the application decides where to load a shader and when to run it. `local.mk` builds them before every target that can create the Vivado project and before the Vitis builds, and rewrites a header only when it changes.
 
 ## Build
 
 The repository follows the Vivado product template: commands, project snapshot, Linux and bare-metal flows are described in [TEMPLATE_README.md](TEMPLATE_README.md). The project uses Vivado 2025.1 (`hw/VIVADO_VERSION`).
 
+After a clone, create the Python environment of the shader toolchain, then the project:
+
 ```bash
+tools/activate
 make project
+```
+
+The shaders can also be built on their own:
+
+```bash
+make shaders
 ```
 
 Contributions follow [CONTRIBUTING.md](CONTRIBUTING.md).
