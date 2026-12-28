@@ -16,22 +16,88 @@ from isa import ISA, AssemblerError
 from preprocessor import preprocess
 
 
-def write_shader_header(header_path, source_path, params, words):
-    """Writes a C header with the assembled word array and one #define per `.param` offset."""
-    guard = re.sub(r"\W", "_", header_path.stem.upper()) + "_H"
-    array_name = re.sub(r"\W", "_", header_path.stem.lower()) + "_words"
-    with open(header_path, "w") as f:
-        f.write(f"#ifndef {guard}\n#define {guard}\n")
-        f.write(f"/* generated from {source_path.name} -- do not hand-edit */\n\n")
-        f.write("#include <stdint.h>\n\n")
-        f.write(f"static const uint32_t {array_name}[] = {{\n")
-        for i in range(0, len(words), 4):
-            row = ", ".join(f"0x{w:08x}" for w in words[i:i + 4])
-            f.write(f"    {row},\n")
-        f.write("};\n\n")
-        for name, offset in params:
-            f.write(f"#define {name} {offset}\n")
-        f.write(f"\n#endif // {guard}\n")
+def shader_name(source_path):
+    """Returns the name of the shader, its file name without extension, as a C identifier.
+    Every name of the generated headers starts with it, so that one program can include
+    the headers of several shaders."""
+    return re.sub(r"\W", "_", source_path.stem)
+
+
+def write_if_changed(path, text):
+    """Writes text to path only if the file is missing or holds something else, so that
+    what includes it is not rebuilt for nothing (the move-if-change of GCC, the filechk
+    of Kbuild). Returns True if it wrote the file."""
+    if path.exists() and path.read_text() == text:
+        return False
+    path.write_text(text)
+    return True
+
+
+def report(path, written, what):
+    """Prints whether a file was written or left as it was."""
+    if written:
+        print(f"[+] {what} written to {path}")
+    else:
+        print(f"[=] {path} unchanged")
+
+
+def c_header(source_path, params, words):
+    """Returns a C header with the words to write in shader_mem, their number, and the
+    position in param_mem of every `.param`, all prefixed with the name of the shader."""
+    name = shader_name(source_path)
+    prefix = name.upper()
+    guard = f"{prefix}_H"
+    lines = [
+        f"#ifndef {guard}",
+        f"#define {guard}",
+        f"/* generated from {source_path.name} -- do not hand-edit */",
+        "",
+        "#include <stdint.h>",
+        "",
+        "/* words to write in shader_mem, 4 per instruction */",
+        f"#define {prefix}_LEN {len(words)}",
+        f"static const uint32_t {name}_words[{prefix}_LEN] = {{",
+    ]
+    for i in range(0, len(words), 4):
+        row = ", ".join(f"0x{w:08x}" for w in words[i:i + 4])
+        lines.append(f"    {row},")
+    lines.append("};")
+    lines.append("")
+    lines.append("/* positions in param_mem read by the shader */")
+    for param, offset in params:
+        lines.append(f"#define {prefix}_{param} {offset}")
+    lines.append("")
+    lines.append(f"#endif /* {guard} */")
+    return "\n".join(lines) + "\n"
+
+
+def sv_header(source_path, params, words):
+    """Returns a SystemVerilog header with the same content as c_header(), as localparams,
+    for a testbench that includes it inside a module."""
+    prefix = shader_name(source_path).upper()
+    guard = f"{prefix}_SVH"
+    lines = [
+        f"`ifndef {guard}",
+        f"`define {guard}",
+        f"// generated from {source_path.name} -- do not hand-edit",
+        "",
+        "// words to write in shader_mem, 4 per instruction",
+        f"localparam int {prefix}_LEN = {len(words)};",
+        f"localparam logic [31:0] {prefix}_WORDS [{prefix}_LEN] = '{{",
+    ]
+    rows = []
+    for i in range(0, len(words), 4):
+        rows.append("    " + ", ".join(f"32'h{w:08x}" for w in words[i:i + 4]))
+    # SystemVerilog accepts no comma after the last element
+    lines.append(",\n".join(rows))
+    lines.append("};")
+    lines.append("")
+    lines.append("// positions in param_mem read by the shader")
+    for param, offset in params:
+        lines.append(f"localparam int {prefix}_{param} = {offset};")
+    lines.append("")
+    lines.append(f"`endif // {guard}")
+    return "\n".join(lines) + "\n"
 
 
 def assemble(source_path, isa_path, min_param_offset=0):
@@ -88,8 +154,18 @@ def main():
         const=True,
         default=None,
         metavar="PATH",
-        help="Also write a C header with the assembled word array and one #define per .param "
-        "offset, for firmware to include directly (default: alongside source, .h extension)",
+        help="Also write a C header with the assembled word array, its length and one #define per "
+        ".param offset, all prefixed with the shader name, for firmware to include directly "
+        "(default: alongside source, .h extension)",
+    )
+    parser.add_argument(
+        "--emit-svh",
+        nargs="?",
+        const=True,
+        default=None,
+        metavar="PATH",
+        help="Also write a SystemVerilog header with the same content as --emit-params, as "
+        "localparams, for testbenches (default: alongside source, .svh extension)",
     )
     args = parser.parse_args()
 
@@ -102,6 +178,7 @@ def main():
         print(f"[!] {source_path}: {e}", file=sys.stderr)
         sys.exit(1)
 
+    # Always written: it is the file make looks at to know when the shader was last assembled
     with open(output_path, "w") as f:
         for w in words:
             f.write(f"{w:08x}\n")
@@ -117,8 +194,13 @@ def main():
 
     if args.emit_params is not None:
         header_path = Path(args.emit_params) if isinstance(args.emit_params, str) else source_path.with_suffix(".h")
-        write_shader_header(header_path, source_path, params, words)
-        print(f"[+] {len(words)} word(s) and {len(params)} param offset(s) written to {header_path}")
+        written = write_if_changed(header_path, c_header(source_path, params, words))
+        report(header_path, written, f"{len(words)} word(s) and {len(params)} param offset(s)")
+
+    if args.emit_svh is not None:
+        svh_path = Path(args.emit_svh) if isinstance(args.emit_svh, str) else source_path.with_suffix(".svh")
+        written = write_if_changed(svh_path, sv_header(source_path, params, words))
+        report(svh_path, written, f"{len(words)} word(s) and {len(params)} param offset(s)")
 
 
 if __name__ == "__main__":

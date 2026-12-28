@@ -28,8 +28,12 @@ pip install -r requirements.txt
 # assemble
 python3 assembler.py examples/volume_up.shader -o volume_up.hex
 
-# also emit a C header with the assembled word array and one #define per .param offset, for firmware
+# also emit a C header with the assembled word array, its length and one #define per .param offset,
+# all prefixed with the shader name (VOLUME_UP_LEN, VOLUME_UP_<PARAM>), for firmware
 python3 assembler.py examples/volume_up.shader -o volume_up.hex --emit-params volume_up.h
+
+# the same content as SystemVerilog localparams, for testbenches
+python3 assembler.py examples/volume_up.shader -o volume_up.hex --emit-svh volume_up.svh
 
 # inspect the macro-expanded instruction list before encoding (debugging)
 python3 assembler.py examples/volume_up.shader --emit-flat volume_up.flat
