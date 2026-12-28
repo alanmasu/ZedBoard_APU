@@ -20,15 +20,15 @@
       </db_ref>
    </db_ref_list>
    <zoom_setting>
-      <ZoomStartTime time="9,334.000 ns"></ZoomStartTime>
-      <ZoomEndTime time="9,640.001 ns"></ZoomEndTime>
-      <Cursor1Time time="9,494.600 ns"></Cursor1Time>
+      <ZoomStartTime time="39,003.472 ns"></ZoomStartTime>
+      <ZoomEndTime time="39,554.592 ns"></ZoomEndTime>
+      <Cursor1Time time="43,423.472 ns"></Cursor1Time>
    </zoom_setting>
    <column_width_setting>
-      <NameColumnWidth column_width="278"></NameColumnWidth>
-      <ValueColumnWidth column_width="66"></ValueColumnWidth>
+      <NameColumnWidth column_width="289"></NameColumnWidth>
+      <ValueColumnWidth column_width="67"></ValueColumnWidth>
    </column_width_setting>
-   <WVObjectSize size="6" />
+   <WVObjectSize size="8" />
    <wave_markers>
       <marker label="" time="9486000" />
    </wave_markers>
@@ -161,6 +161,437 @@
          <obj_property name="ObjectShortName">unit_select[2:0]</obj_property>
          <obj_property name="CustomSignalColor">#FFD700</obj_property>
          <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject type="group" fp_name="group283">
+      <obj_property name="label">LOAD</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/clk">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/start">
+         <obj_property name="ElementShortName">start</obj_property>
+         <obj_property name="ObjectShortName">start</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/buffer_start">
+         <obj_property name="ElementShortName">buffer_start[15:0]</obj_property>
+         <obj_property name="ObjectShortName">buffer_start[15:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/buffer_length">
+         <obj_property name="ElementShortName">buffer_length[31:0]</obj_property>
+         <obj_property name="ObjectShortName">buffer_length[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/operation_start">
+         <obj_property name="ElementShortName">operation_start[15:0]</obj_property>
+         <obj_property name="ObjectShortName">operation_start[15:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/operation_length">
+         <obj_property name="ElementShortName">operation_length[31:0]</obj_property>
+         <obj_property name="ObjectShortName">operation_length[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/count_en">
+         <obj_property name="ElementShortName">count_en</obj_property>
+         <obj_property name="ObjectShortName">count_en</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/data_in_0">
+         <obj_property name="ElementShortName">data_in_0[31:0]</obj_property>
+         <obj_property name="ObjectShortName">data_in_0[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/addr_gen/ring_end">
+         <obj_property name="ElementShortName">ring_end[16:0]</obj_property>
+         <obj_property name="ObjectShortName">ring_end[16:0]</obj_property>
+         <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/addr_gen/row_cursor">
+         <obj_property name="ElementShortName">row_cursor[15:0]</obj_property>
+         <obj_property name="ObjectShortName">row_cursor[15:0]</obj_property>
+         <obj_property name="CustomSignalColor">#00FF00</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/addr_gen/lane_cnt">
+         <obj_property name="ElementShortName">lane_cnt[1:0]</obj_property>
+         <obj_property name="ObjectShortName">lane_cnt[1:0]</obj_property>
+         <obj_property name="CustomSignalColor">#00FF00</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/addr_gen/samples_done">
+         <obj_property name="ElementShortName">samples_done[31:0]</obj_property>
+         <obj_property name="ObjectShortName">samples_done[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FAAFBE</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/load_bmu_write_inst/done">
+         <obj_property name="ElementShortName">done</obj_property>
+         <obj_property name="ObjectShortName">done</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+   </wvobject>
+   <wvobject type="group" fp_name="group407">
+      <obj_property name="label">a-ram</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="isExpanded"></obj_property>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/clk">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject type="other" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/state">
+         <obj_property name="ElementShortName">state</obj_property>
+         <obj_property name="ObjectShortName">state</obj_property>
+         <obj_property name="CustomSignalColor">#00FF00</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/counter">
+         <obj_property name="ElementShortName">counter[15:0]</obj_property>
+         <obj_property name="ObjectShortName">counter[15:0]</obj_property>
+         <obj_property name="Radix">SIGNEDDECRADIX</obj_property>
+         <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/op">
+         <obj_property name="ElementShortName">op[3:0]</obj_property>
+         <obj_property name="ObjectShortName">op[3:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">BINARYRADIX</obj_property>
+      </wvobject>
+      <wvobject type="group" fp_name="group409">
+         <obj_property name="label">aram_bram0</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <obj_property name="isExpanded"></obj_property>
+         <wvobject fp_name="divider584" type="divider">
+            <obj_property name="label">Port 0</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port0_en_sig">
+            <obj_property name="ElementShortName">bram0_port0_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port0_we_sig">
+            <obj_property name="ElementShortName">bram0_port0_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port0_data_in_sig">
+            <obj_property name="ElementShortName">bram0_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port0_addr_sig">
+            <obj_property name="ElementShortName">bram0_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port0_data_out_sig">
+            <obj_property name="ElementShortName">bram0_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject fp_name="divider585" type="divider">
+            <obj_property name="label">Port 1</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port1_en_sig">
+            <obj_property name="ElementShortName">bram0_port1_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram0_port1_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port1_we_sig">
+            <obj_property name="ElementShortName">bram0_port1_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram0_port1_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port1_data_in_sig">
+            <obj_property name="ElementShortName">bram0_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port1_addr_sig">
+            <obj_property name="ElementShortName">bram0_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram0_port1_data_out_sig">
+            <obj_property name="ElementShortName">bram0_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+      </wvobject>
+      <wvobject type="group" fp_name="group410">
+         <obj_property name="label">aram_bram1</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <wvobject fp_name="divider586" type="divider">
+            <obj_property name="label">Port 0</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port0_en_sig">
+            <obj_property name="ElementShortName">bram1_port0_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port0_we_sig">
+            <obj_property name="ElementShortName">bram1_port0_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port0_data_in_sig">
+            <obj_property name="ElementShortName">bram1_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port0_addr_sig">
+            <obj_property name="ElementShortName">bram1_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port0_data_out_sig">
+            <obj_property name="ElementShortName">bram1_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject fp_name="divider587" type="divider">
+            <obj_property name="label">Port 1</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port1_en_sig">
+            <obj_property name="ElementShortName">bram1_port1_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram1_port1_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port1_we_sig">
+            <obj_property name="ElementShortName">bram1_port1_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram1_port1_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port1_data_in_sig">
+            <obj_property name="ElementShortName">bram1_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port1_addr_sig">
+            <obj_property name="ElementShortName">bram1_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram1_port1_data_out_sig">
+            <obj_property name="ElementShortName">bram1_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+      </wvobject>
+      <wvobject type="group" fp_name="group411">
+         <obj_property name="label">aram_bram2</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <wvobject fp_name="divider588" type="divider">
+            <obj_property name="label">Port 0</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port0_en_sig">
+            <obj_property name="ElementShortName">bram2_port0_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port0_we_sig">
+            <obj_property name="ElementShortName">bram2_port0_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port0_data_in_sig">
+            <obj_property name="ElementShortName">bram2_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port0_addr_sig">
+            <obj_property name="ElementShortName">bram2_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port0_data_out_sig">
+            <obj_property name="ElementShortName">bram2_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject fp_name="divider589" type="divider">
+            <obj_property name="label">Port 1</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port1_en_sig">
+            <obj_property name="ElementShortName">bram2_port1_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram2_port1_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port1_we_sig">
+            <obj_property name="ElementShortName">bram2_port1_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram2_port1_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port1_data_in_sig">
+            <obj_property name="ElementShortName">bram2_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port1_addr_sig">
+            <obj_property name="ElementShortName">bram2_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram2_port1_data_out_sig">
+            <obj_property name="ElementShortName">bram2_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+      </wvobject>
+      <wvobject type="group" fp_name="group412">
+         <obj_property name="label">aram_bram3</obj_property>
+         <obj_property name="DisplayName">label</obj_property>
+         <wvobject fp_name="divider590" type="divider">
+            <obj_property name="label">Port 0</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port0_en_sig">
+            <obj_property name="ElementShortName">bram3_port0_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port0_we_sig">
+            <obj_property name="ElementShortName">bram3_port0_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port0_data_in_sig">
+            <obj_property name="ElementShortName">bram3_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port0_addr_sig">
+            <obj_property name="ElementShortName">bram3_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port0_data_out_sig">
+            <obj_property name="ElementShortName">bram3_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject fp_name="divider591" type="divider">
+            <obj_property name="label">Port 1</obj_property>
+            <obj_property name="DisplayName">label</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port1_en_sig">
+            <obj_property name="ElementShortName">bram3_port1_en_sig</obj_property>
+            <obj_property name="ObjectShortName">bram3_port1_en_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port1_we_sig">
+            <obj_property name="ElementShortName">bram3_port1_we_sig</obj_property>
+            <obj_property name="ObjectShortName">bram3_port1_we_sig</obj_property>
+            <obj_property name="CustomSignalColor">#00FFFF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port1_data_in_sig">
+            <obj_property name="ElementShortName">bram3_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port1_data_in_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#00FF00</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port1_addr_sig">
+            <obj_property name="ElementShortName">bram3_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port1_addr_sig[15:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/bram3_port1_data_out_sig">
+            <obj_property name="ElementShortName">bram3_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port1_data_out_sig[31:0]</obj_property>
+            <obj_property name="CustomSignalColor">#FFD700</obj_property>
+            <obj_property name="UseCustomSignalColor">true</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
       </wvobject>
    </wvobject>
 </wave_config>
