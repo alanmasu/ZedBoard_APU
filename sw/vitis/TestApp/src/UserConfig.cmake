@@ -26,8 +26,13 @@ set(USER_UNDEFINED_SYMBOLS
 # Example 3: Adding ${CMAKE_SOURCE_DIR}/data/include to add data/include from this project.
 
 set(USER_INCLUDE_DIRECTORIES
+"../../../lib/apu"
+"../../../../out/shaders/tests"
 )
 set(USER_COMPILE_SOURCES
+"main.c"
+"common.c"
+"../../../lib/apu/apu.c"
 )
 
 # -----------------------------------------
@@ -109,6 +114,7 @@ set(USER_LINK_OMIT_ALL_SYMBOL_INFO "")
 # Add any libraries to be linked below, they will be added as extra libraries.
 # User needs to update USER_LINK_DIRECTORIES below with these library search paths.
 set(USER_LINK_LIBRARIES
+"m"
 )
 
 # Add any directories to look for the libraries to be linked.
