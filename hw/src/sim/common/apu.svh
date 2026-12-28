@@ -2,11 +2,14 @@
 `define APU_SVH
 // Access to the APU through AXI, with the functions of apu.h of the
 // bare-metal applications, for the testbenches of the block design. Included
-// inside the module of a testbench, after common.svh and after defining
-// APU_VIP, the hierarchical path of the verification IP of the PS7, for
-// example:
+// inside the module of a testbench, after common.svh and after defining two
+// hierarchical paths: APU_VIP, the verification IP of the PS7, and APU_CORE,
+// the APU entity inside the block design, for example:
 //   `define APU_VIP dut.system_i.processing_system7_0.inst
-// The accesses are writes and reads of 32-bit words, as the ARM does.
+//   `define APU_CORE dut.system_i.APU_0.U0
+// The accesses are writes and reads of 32-bit words, as the ARM does. The
+// a-ram is not on the AXI map: aram_sample reads it from the memory of the
+// simulation model of its BRAMs.
 
 // Base address of the APU in the block design, and its map in words
 localparam logic [31:0] APU_BASE = 32'h4000_0000;
@@ -94,5 +97,36 @@ task automatic apu_start_shader(input int addr, input time timeout, output bit o
     ok = (status & APU_STATUS_BUSY) != 0;
     apu_write(APU_CONTROL, addr << APU_CONTROL_ADDR_SHIFT);
 endtask
+
+// The a-ram: 4 BRAMs of 32-bit words, 2 samples in each word, the first in
+// bits 15:0. Row r holds the samples 8r to 8r+7: 8r and 8r+1 in aram_bram0,
+// 8r+2 and 8r+3 in aram_bram1, and so on. Buffer starts are row numbers.
+localparam int APU_ARAM_ROW_SAMPLES = 8;
+
+// The path of the behavioral model of the Block Memory Generator inside each
+// BRAM of the a-ram: it depends on the version of the IP, blk_mem_gen_v8_4_11
+// in Vivado 2025.1
+`define APU_ARAM_MODEL inst.native_mem_module.blk_mem_gen_v8_4_11_inst
+
+// Reads the word of a BRAM of the a-ram at a row, from the memory array of
+// its simulation model
+function automatic logic [31:0] aram_word(input int bram, input int row);
+    case (bram)
+        0: return `APU_CORE.aram_bram0_inst.`APU_ARAM_MODEL.memory[row];
+        1: return `APU_CORE.aram_bram1_inst.`APU_ARAM_MODEL.memory[row];
+        2: return `APU_CORE.aram_bram2_inst.`APU_ARAM_MODEL.memory[row];
+        default: return `APU_CORE.aram_bram3_inst.`APU_ARAM_MODEL.memory[row];
+    endcase
+endfunction
+
+// Reads sample number n of the a-ram, counted from sample 0 of row 0
+function automatic logic [15:0] aram_sample(input int n);
+    logic [31:0] word;
+    word = aram_word((n % APU_ARAM_ROW_SAMPLES) / 2, n / APU_ARAM_ROW_SAMPLES);
+    if (n % 2 == 0) begin
+        return word[15:0];
+    end
+    return word[31:16];
+endfunction
 
 `endif // APU_SVH
