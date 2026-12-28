@@ -20,15 +20,18 @@
       </db_ref>
    </db_ref_list>
    <zoom_setting>
-      <ZoomStartTime time="4.622039 us"></ZoomStartTime>
-      <ZoomEndTime time="10.458793 us"></ZoomEndTime>
-      <Cursor1Time time="9.486000 us"></Cursor1Time>
+      <ZoomStartTime time="7,116.000 ns"></ZoomStartTime>
+      <ZoomEndTime time="14,766.001 ns"></ZoomEndTime>
+      <Cursor1Time time="9,486.000 ns"></Cursor1Time>
    </zoom_setting>
    <column_width_setting>
-      <NameColumnWidth column_width="286"></NameColumnWidth>
+      <NameColumnWidth column_width="278"></NameColumnWidth>
       <ValueColumnWidth column_width="66"></ValueColumnWidth>
    </column_width_setting>
-   <WVObjectSize size="4" />
+   <WVObjectSize size="6" />
+   <wave_markers>
+      <marker label="" time="39111000" />
+   </wave_markers>
    <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/clk">
       <obj_property name="ElementShortName">clk</obj_property>
       <obj_property name="ObjectShortName">clk</obj_property>
@@ -51,5 +54,106 @@
       <obj_property name="ObjectShortName">validating</obj_property>
       <obj_property name="CustomSignalColor">#00FFFF</obj_property>
       <obj_property name="UseCustomSignalColor">true</obj_property>
+   </wvobject>
+   <wvobject type="protoinst" fp_name="/APU_tb/dut/system_i/apu_ctrl/S_AXI">
+      <obj_property name="ElementShortName">S_AXI</obj_property>
+      <obj_property name="ObjectShortName">S_AXI</obj_property>
+      <obj_property name="children_use_element_short_name">true</obj_property>
+      <obj_property name="WaveformStyle">STYLE_ENUM_TRANSACTION</obj_property>
+      <obj_property name="EnumTransactionColorTable">0=blank 1=#D399FF 2=pink</obj_property>
+      <obj_property name="EnumTransactionValueTable">0=blank;1=Read;2=Write;3=Read/Write</obj_property>
+      <obj_property name="UseCustomSignalColor">true</obj_property>
+      <obj_property name="CustomSignalColor">turquoise</obj_property>
+      <obj_property name="Render_Data">/APU_tb/dut/system_i/apu_ctrl/S_AXI.readWriteSummary</obj_property>
+      <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      <obj_property name="CellHeight">36</obj_property>
+      <obj_property name="isExpanded"></obj_property>
+   </wvobject>
+   <wvobject type="group" fp_name="group98">
+      <obj_property name="label">AudioCU</obj_property>
+      <obj_property name="DisplayName">label</obj_property>
+      <obj_property name="isExpanded"></obj_property>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/clk">
+         <obj_property name="ElementShortName">clk</obj_property>
+         <obj_property name="ObjectShortName">clk</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/idata_out">
+         <obj_property name="ElementShortName">idata_out[31:0]</obj_property>
+         <obj_property name="ObjectShortName">idata_out[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FF00FF</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject type="other" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/state">
+         <obj_property name="ElementShortName">state</obj_property>
+         <obj_property name="ObjectShortName">state</obj_property>
+         <obj_property name="CustomSignalColor">#7FFF00</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/start_addr">
+         <obj_property name="ElementShortName">start_addr[9:0]</obj_property>
+         <obj_property name="ObjectShortName">start_addr[9:0]</obj_property>
+         <obj_property name="CustomSignalColor">#87CEFA</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/pc">
+         <obj_property name="ElementShortName">pc[9:0]</obj_property>
+         <obj_property name="ObjectShortName">pc[9:0]</obj_property>
+         <obj_property name="CustomSignalColor">#87CEFA</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/op">
+         <obj_property name="ElementShortName">op[3:0]</obj_property>
+         <obj_property name="ObjectShortName">op[3:0]</obj_property>
+         <obj_property name="CustomSignalColor">#7FFF00</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/lr">
+         <obj_property name="ElementShortName">lr</obj_property>
+         <obj_property name="ObjectShortName">lr</obj_property>
+         <obj_property name="CustomSignalColor">#FA8072</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/did_load">
+         <obj_property name="ElementShortName">did_load</obj_property>
+         <obj_property name="ObjectShortName">did_load</obj_property>
+         <obj_property name="CustomSignalColor">#FA8072</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/ien">
+         <obj_property name="ElementShortName">ien</obj_property>
+         <obj_property name="ObjectShortName">ien</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/iwe">
+         <obj_property name="ElementShortName">iwe</obj_property>
+         <obj_property name="ObjectShortName">iwe</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/iaddr">
+         <obj_property name="ElementShortName">iaddr[10:0]</obj_property>
+         <obj_property name="ObjectShortName">iaddr[10:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/idata_in">
+         <obj_property name="ElementShortName">idata_in[31:0]</obj_property>
+         <obj_property name="ObjectShortName">idata_in[31:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+         <obj_property name="Radix">HEXRADIX</obj_property>
+      </wvobject>
+      <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/cu/unit_select">
+         <obj_property name="ElementShortName">unit_select[2:0]</obj_property>
+         <obj_property name="ObjectShortName">unit_select[2:0]</obj_property>
+         <obj_property name="CustomSignalColor">#FFD700</obj_property>
+         <obj_property name="UseCustomSignalColor">true</obj_property>
+      </wvobject>
    </wvobject>
 </wave_config>
