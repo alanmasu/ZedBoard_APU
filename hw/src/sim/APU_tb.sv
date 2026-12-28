@@ -406,6 +406,38 @@ module APU_tb;
     endtask
 
     // ------------------------------------------------------------------
+    // Test 10: START held, shader test_STOP of tests 1-5
+    // ------------------------------------------------------------------
+
+    // Test 10: while START is 1 the CU starts the shader again at each end;
+    // once START is 0 it stays idle
+    task automatic test_start_held();
+        localparam int ADDR = 0;
+        // Long enough for several runs of a STOP
+        localparam time HOLD = 1us;
+        logic [31:0] status;
+        int starts;
+        bit ok;
+        // 1. write the shader
+        apu_load_shader(ADDR, TEST_STOP_WORDS);
+        // 2. set START and keep it: the shader must run more than once
+        starts = apu_shader_starts;
+        apu_write(APU_CONTROL, (ADDR << APU_CONTROL_ADDR_SHIFT) | APU_CONTROL_START);
+        #HOLD;
+        check("more than one run with START held", apu_shader_starts - starts > 1, 1'b1);
+        // 3. clear START: the APU ends the current run and no other starts
+        apu_write(APU_CONTROL, ADDR << APU_CONTROL_ADDR_SHIFT);
+        apu_wait_idle(SHADER_TIMEOUT, ok);
+        check("APU idle after START cleared", ok, 1'b1);
+        starts = apu_shader_starts;
+        #HOLD;
+        check("runs after START cleared", apu_shader_starts - starts, 0);
+        apu_read(APU_STATUS, status);
+        check("busy bit at the end", status & APU_STATUS_BUSY, 32'h0);
+        test_end();
+    endtask
+
+    // ------------------------------------------------------------------
 
     initial begin
         reset_system();
@@ -421,13 +453,14 @@ module APU_tb;
         testN++;
         test_load();
         test_vpu();
+        test_start_held();
         test_report();
         $finish;
     end
 
     // Stops a testbench that hangs, for example on an AXI access with no answer
     initial begin
-        #10ms;
+        #1ms;
         $fatal(1, "APU_tb: timeout, the simulation did not end");
     end
 

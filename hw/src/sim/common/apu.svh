@@ -78,13 +78,32 @@ task automatic apu_wait_idle(input time timeout, output bit ok);
     ok = (status & APU_STATUS_BUSY) == 0;
 endtask
 
+// Shader runs started by the CU: it sets the busy bit (word 0 of shader_mem)
+// once at each start. Sampled on the falling edge, when the outputs of the CU
+// are stable. xsim shows the VHDL signals of the APU to SystemVerilog only
+// through continuous assignments, hence the wires.
+wire apu_clk = `APU_CORE.clk;
+wire apu_cu_we = `APU_CORE.iwe_sig;
+wire [10:0] apu_cu_addr = `APU_CORE.iaddr_sig;
+wire [31:0] apu_cu_data = `APU_CORE.idata_in_sig;
+int apu_shader_starts = 0;
+always @(negedge apu_clk) begin
+    if (apu_cu_we === 1'b1 && apu_cu_addr === '0 && apu_cu_data[1] === 1'b1) begin
+        apu_shader_starts++;
+    end
+end
+
 // Starts the shader at address addr with the handshake of apu.h: wait until
 // the APU is idle, set START with the address, wait until the APU is busy,
 // clear START. ok is 0 if the APU did not become busy within timeout.
+// Warns if the shader ran more than once: a shader that ends before START is
+// cleared is started again by the CU.
 task automatic apu_start_shader(input int addr, input time timeout, output bit ok);
     logic [31:0] status;
     time deadline;
+    int starts;
     apu_wait_idle(timeout, ok);
+    starts = apu_shader_starts;
     if (!ok) begin
         return;
     end
@@ -96,6 +115,11 @@ task automatic apu_start_shader(input int addr, input time timeout, output bit o
     end
     ok = (status & APU_STATUS_BUSY) != 0;
     apu_write(APU_CONTROL, addr << APU_CONTROL_ADDR_SHIFT);
+    // The CU may still read the old control word for a couple of cycles
+    repeat (2) @(posedge apu_clk);
+    if (apu_shader_starts - starts > 1) begin
+        $warning("apu_start_shader: the shader at %0d ran %0d times, it ended before START was cleared", addr, apu_shader_starts - starts);
+    end
 endtask
 
 // The a-ram: 4 BRAMs of 32-bit words, 2 samples in each word, the first in
