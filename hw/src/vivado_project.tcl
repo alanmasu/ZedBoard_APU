@@ -1063,7 +1063,7 @@ proc cr_bd_system { parentCell } {
   regenerate_bd_layout -layout_string {
    "ActiveEmotionalView":"Default View",
    "Default View_ScaleFactor":"0.600404",
-   "Default View_TopLeft":"-122,-115",
+   "Default View_TopLeft":"-123,-115",
    "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:21.0 TLS
 #  -string -flagsOSRD
