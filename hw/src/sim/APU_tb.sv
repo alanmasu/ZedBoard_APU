@@ -12,10 +12,11 @@ module APU_tb;
 
     // The PS_CLK of the ZedBoard, 33.33 MHz, and the two resets of the PS: the
     // VIP makes FCLK_CLK0 and FCLK_RESET0_N of the PL from them
-    logic ps_clk = 1'b0;
+    logic ps_clk = 1'b1;
     logic ps_porb = 1'b0;
     logic ps_srstb = 1'b0;
-    always #15 ps_clk = ~ps_clk;
+
+    always #10 ps_clk = ~ps_clk;
 
     // The pins of the PS are inout: they are driven through nets
     wire ps_clk_pin = ps_clk;
