@@ -22,4 +22,33 @@ clean clean_force: shaders_clean
 shaders_clean:
 	rm -rf out/shaders
 
-.PHONY: shaders shaders_clean
+# make sim_rerun SIMSET=<name>: simulates a simulation set again with the
+# scripts that Vivado wrote into its directory at the last 'make sim', without
+# opening Vivado (about 2 minutes saved): compile and elaborate are
+# incremental, so a change to the testbench or the RTL costs seconds. The
+# scripts know only the files and settings of that 'make sim': after a change
+# to the simulation set, a block design or the list of files, run 'make sim'
+# again. Until the template has such a target (proposed to it).
+SIM_TOP ?= APU_tb
+SIM_XSIM_DIR = hw/vivado/zedboard_apu.sim/$(SIMSET)/behav/xsim
+
+sim_rerun: shaders
+	@if [ -z "$(SIMSET)" ]; then \
+		echo "sim_rerun: give the simulation set, SIMSET=<name>"; \
+		exit 1; \
+	fi
+	@if [ ! -f $(SIM_XSIM_DIR)/elaborate.sh ]; then \
+		echo "sim_rerun: no scripts in $(SIM_XSIM_DIR): run 'make sim SIMSET=$(SIMSET)' first"; \
+		exit 1; \
+	fi
+	cd $(SIM_XSIM_DIR) && ./compile.sh
+	cd $(SIM_XSIM_DIR) && ./elaborate.sh
+	cd $(SIM_XSIM_DIR) && xsim $(SIM_TOP)_behav --runall --log rerun.log
+	@if grep -q 'TEST PASSED' $(SIM_XSIM_DIR)/rerun.log; then \
+		echo "$(SIMSET): TEST PASSED"; \
+	else \
+		echo "$(SIMSET): no TEST PASSED in $(SIM_XSIM_DIR)/rerun.log"; \
+		exit 1; \
+	fi
+
+.PHONY: shaders shaders_clean sim_rerun
