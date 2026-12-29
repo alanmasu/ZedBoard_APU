@@ -40,11 +40,12 @@ The shaders are built into `out/shaders/`, never committed. Every `.shader` of `
 
 The repository follows the Vivado product template: commands, project snapshot, Linux and bare-metal flows are described in [TEMPLATE_README.md](TEMPLATE_README.md). The project uses Vivado 2025.1 (`hw/VIVADO_VERSION`).
 
-After a clone, create the Python environment of the shader toolchain, then the project:
+After a clone, create the Python environment of the shader toolchain, then the project and the bare-metal applications (`out/vitis/BOOT.bin`):
 
 ```bash
 tools/activate
 make project
+make vitis_build
 ```
 
 The shaders can also be built on their own:

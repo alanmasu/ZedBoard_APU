@@ -7,6 +7,12 @@
 # before the builds of the Vitis applications that include them.
 sim project sync vitis vitis_build: shaders
 
+# The git filter vitis-paths puts the path of the clone back into the files of
+# the Vitis workspace, and only 'make hooks' configures it: without it, after a
+# clone the Vitis builds fail. Until the template does it, the Vitis targets
+# install the hooks first, as 'make project' does.
+vitis vitis_build: hooks
+
 shaders:
 	$(MAKE) -C shaders/tests
 	$(MAKE) -C shaders/examples
