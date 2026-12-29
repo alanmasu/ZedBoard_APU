@@ -4,7 +4,6 @@ use IEEE.NUMERIC_STD.ALL;
 use work.apu_opcode_pkg.all;
 use work.apu_internal_pkg.all;
 
--- FFT UNIT NOT IMPLEMENTED
 entity APU is
     Generic (
         ARAM_WORD_SIZE    : integer := 32;    -- word size of aram and iram
@@ -101,6 +100,23 @@ architecture Behavioral of APU is
     signal aout_bram0_port0_data_out_sig, aout_bram1_port0_data_out_sig, aout_bram2_port0_data_out_sig, aout_bram3_port0_data_out_sig : std_logic_vector(31 downto 0);
     signal aout_bram0_port1_data_out_sig, aout_bram1_port1_data_out_sig, aout_bram2_port1_data_out_sig, aout_bram3_port1_data_out_sig : std_logic_vector(31 downto 0);
 
+    -- AudioCU <-> fft
+    signal fft_en_sig, fft_size_sig, fft_fwd_inv_sig, fft_end_sig : std_logic;
+    signal fft_bsr_sig, fft_osr_sig, fft_blr_sig, fft_olr_sig : std_logic_vector(ARAM_ADDR_SIZE-1 downto 0);
+    signal fft_bsw_sig, fft_osw_sig, fft_blw_sig, fft_olw_sig : std_logic_vector(ARAM_ADDR_SIZE-1 downto 0);
+
+    -- fft <-> aram_mux
+    signal fft_bram0_port0_addr_sig, fft_bram1_port0_addr_sig, fft_bram2_port0_addr_sig, fft_bram3_port0_addr_sig : std_logic_vector(ARAM_ADDR_SIZE-1 downto 0);
+    signal fft_bram0_port1_addr_sig, fft_bram1_port1_addr_sig, fft_bram2_port1_addr_sig, fft_bram3_port1_addr_sig : std_logic_vector(ARAM_ADDR_SIZE-1 downto 0);
+    signal fft_bram0_port0_we_sig, fft_bram1_port0_we_sig, fft_bram2_port0_we_sig, fft_bram3_port0_we_sig : std_logic;
+    signal fft_bram0_port1_we_sig, fft_bram1_port1_we_sig, fft_bram2_port1_we_sig, fft_bram3_port1_we_sig : std_logic;
+    signal fft_bram0_port0_en_sig, fft_bram1_port0_en_sig, fft_bram2_port0_en_sig, fft_bram3_port0_en_sig : std_logic;
+    signal fft_bram0_port1_en_sig, fft_bram1_port1_en_sig, fft_bram2_port1_en_sig, fft_bram3_port1_en_sig : std_logic;
+    signal fft_bram0_port0_data_in_sig, fft_bram1_port0_data_in_sig, fft_bram2_port0_data_in_sig, fft_bram3_port0_data_in_sig : std_logic_vector(31 downto 0);
+    signal fft_bram0_port1_data_in_sig, fft_bram1_port1_data_in_sig, fft_bram2_port1_data_in_sig, fft_bram3_port1_data_in_sig : std_logic_vector(31 downto 0);
+    signal fft_bram0_port0_data_out_sig, fft_bram1_port0_data_out_sig, fft_bram2_port0_data_out_sig, fft_bram3_port0_data_out_sig : std_logic_vector(31 downto 0);
+    signal fft_bram0_port1_data_out_sig, fft_bram1_port1_data_out_sig, fft_bram2_port1_data_out_sig, fft_bram3_port1_data_out_sig : std_logic_vector(31 downto 0);
+
     -- vpu <-> aram_mux, read bus (bmu_read_1/bmu_read_2 shared inside vpu) -> real port0
     signal vpur_bram0_addr_sig, vpur_bram1_addr_sig, vpur_bram2_addr_sig, vpur_bram3_addr_sig : std_logic_vector(ARAM_ADDR_SIZE-1 downto 0);
     signal vpur_bram0_we_sig, vpur_bram1_we_sig, vpur_bram2_we_sig, vpur_bram3_we_sig : std_logic;
@@ -180,11 +196,10 @@ begin
             aio_out_en => aio_out_en_sig, aio_out_lr => aio_out_lr_sig,
             aio_out_bs => aio_out_bs_sig, aio_out_bl => aio_out_bl_sig, aio_out_os => aio_out_os_sig, aio_out_ol => aio_out_ol_sig,
 
-            -- no FFT unit
-            fft_end => '0',
-            fft_en => open, fft_size => open, fwd_inv => open,
-            fft_bsr => open, fft_blr => open, fft_osr => open, fft_olr => open,
-            fft_bsw => open, fft_blw => open, fft_osw => open, fft_olw => open,
+            fft_end => fft_end_sig,
+            fft_en => fft_en_sig, fft_size => fft_size_sig, fwd_inv => fft_fwd_inv_sig,
+            fft_bsr => fft_bsr_sig, fft_blr => fft_blr_sig, fft_osr => fft_osr_sig, fft_olr => fft_olr_sig,
+            fft_bsw => fft_bsw_sig, fft_blw => fft_blw_sig, fft_osw => fft_osw_sig, fft_olw => fft_olw_sig,
 
             vec_end => vec_end_sig,
             vec_en => vec_en_sig, vec_op => vec_op_sig, vec_scalar => vec_scalar_sig,
@@ -364,6 +379,35 @@ begin
             done => load_end_sig
         );
 
+    fft : entity work.fft_unit
+        generic map (
+            ARAM_ADDR_SIZE => ARAM_ADDR_SIZE
+        )
+        port map (
+            clk => clk, rst => rst,
+            en => fft_en_sig, size => fft_size_sig, fwd_inv => fft_fwd_inv_sig, finished => fft_end_sig,
+
+            bsr => fft_bsr_sig, osr => fft_osr_sig, blr => fft_blr_sig, olr => fft_olr_sig,
+            bsw => fft_bsw_sig, osw => fft_osw_sig, blw => fft_blw_sig, olw => fft_olw_sig,
+
+            bram0_port0_addr => fft_bram0_port0_addr_sig, bram1_port0_addr => fft_bram1_port0_addr_sig,
+            bram2_port0_addr => fft_bram2_port0_addr_sig, bram3_port0_addr => fft_bram3_port0_addr_sig,
+            bram0_port1_addr => fft_bram0_port1_addr_sig, bram1_port1_addr => fft_bram1_port1_addr_sig,
+            bram2_port1_addr => fft_bram2_port1_addr_sig, bram3_port1_addr => fft_bram3_port1_addr_sig,
+            bram0_port0_we => fft_bram0_port0_we_sig, bram1_port0_we => fft_bram1_port0_we_sig, bram2_port0_we => fft_bram2_port0_we_sig, bram3_port0_we => fft_bram3_port0_we_sig,
+            bram0_port1_we => fft_bram0_port1_we_sig, bram1_port1_we => fft_bram1_port1_we_sig, bram2_port1_we => fft_bram2_port1_we_sig, bram3_port1_we => fft_bram3_port1_we_sig,
+            bram0_port0_en => fft_bram0_port0_en_sig, bram1_port0_en => fft_bram1_port0_en_sig, bram2_port0_en => fft_bram2_port0_en_sig, bram3_port0_en => fft_bram3_port0_en_sig,
+            bram0_port1_en => fft_bram0_port1_en_sig, bram1_port1_en => fft_bram1_port1_en_sig, bram2_port1_en => fft_bram2_port1_en_sig, bram3_port1_en => fft_bram3_port1_en_sig,
+            bram0_port0_data_in => fft_bram0_port0_data_in_sig, bram1_port0_data_in => fft_bram1_port0_data_in_sig,
+            bram2_port0_data_in => fft_bram2_port0_data_in_sig, bram3_port0_data_in => fft_bram3_port0_data_in_sig,
+            bram0_port1_data_in => fft_bram0_port1_data_in_sig, bram1_port1_data_in => fft_bram1_port1_data_in_sig,
+            bram2_port1_data_in => fft_bram2_port1_data_in_sig, bram3_port1_data_in => fft_bram3_port1_data_in_sig,
+            bram0_port0_data_out => fft_bram0_port0_data_out_sig, bram1_port0_data_out => fft_bram1_port0_data_out_sig,
+            bram2_port0_data_out => fft_bram2_port0_data_out_sig, bram3_port0_data_out => fft_bram3_port0_data_out_sig,
+            bram0_port1_data_out => fft_bram0_port1_data_out_sig, bram1_port1_data_out => fft_bram1_port1_data_out_sig,
+            bram2_port1_data_out => fft_bram2_port1_data_out_sig, bram3_port1_data_out => fft_bram3_port1_data_out_sig
+        );
+
     mux : entity work.aram_mux
         generic map (
             BUFFER_ADDR_WIDTH => ARAM_ADDR_SIZE,
@@ -437,23 +481,23 @@ begin
             vpu_bram0_port1_data_out => vpuw_bram0_data_out_sig, vpu_bram1_port1_data_out => vpuw_bram1_data_out_sig,
             vpu_bram2_port1_data_out => vpuw_bram2_data_out_sig, vpu_bram3_port1_data_out => vpuw_bram3_data_out_sig,
 
-            -- no FFT unit yet: same treatment
-            fft_bram0_port0_addr => (others => '0'), fft_bram1_port0_addr => (others => '0'),
-            fft_bram2_port0_addr => (others => '0'), fft_bram3_port0_addr => (others => '0'),
-            fft_bram0_port1_addr => (others => '0'), fft_bram1_port1_addr => (others => '0'),
-            fft_bram2_port1_addr => (others => '0'), fft_bram3_port1_addr => (others => '0'),
-            fft_bram0_port0_we => '0', fft_bram1_port0_we => '0', fft_bram2_port0_we => '0', fft_bram3_port0_we => '0',
-            fft_bram0_port1_we => '0', fft_bram1_port1_we => '0', fft_bram2_port1_we => '0', fft_bram3_port1_we => '0',
-            fft_bram0_port0_en => '0', fft_bram1_port0_en => '0', fft_bram2_port0_en => '0', fft_bram3_port0_en => '0',
-            fft_bram0_port1_en => '0', fft_bram1_port1_en => '0', fft_bram2_port1_en => '0', fft_bram3_port1_en => '0',
-            fft_bram0_port0_data_in => (others => '0'), fft_bram1_port0_data_in => (others => '0'),
-            fft_bram2_port0_data_in => (others => '0'), fft_bram3_port0_data_in => (others => '0'),
-            fft_bram0_port1_data_in => (others => '0'), fft_bram1_port1_data_in => (others => '0'),
-            fft_bram2_port1_data_in => (others => '0'), fft_bram3_port1_data_in => (others => '0'),
-            fft_bram0_port0_data_out => open, fft_bram1_port0_data_out => open,
-            fft_bram2_port0_data_out => open, fft_bram3_port0_data_out => open,
-            fft_bram0_port1_data_out => open, fft_bram1_port1_data_out => open,
-            fft_bram2_port1_data_out => open, fft_bram3_port1_data_out => open,
+            -- FFT unit
+            fft_bram0_port0_addr => fft_bram0_port0_addr_sig, fft_bram1_port0_addr => fft_bram1_port0_addr_sig,
+            fft_bram2_port0_addr => fft_bram2_port0_addr_sig, fft_bram3_port0_addr => fft_bram3_port0_addr_sig,
+            fft_bram0_port1_addr => fft_bram0_port1_addr_sig, fft_bram1_port1_addr => fft_bram1_port1_addr_sig,
+            fft_bram2_port1_addr => fft_bram2_port1_addr_sig, fft_bram3_port1_addr => fft_bram3_port1_addr_sig,
+            fft_bram0_port0_we => fft_bram0_port0_we_sig, fft_bram1_port0_we => fft_bram1_port0_we_sig, fft_bram2_port0_we => fft_bram2_port0_we_sig, fft_bram3_port0_we => fft_bram3_port0_we_sig,
+            fft_bram0_port1_we => fft_bram0_port1_we_sig, fft_bram1_port1_we => fft_bram1_port1_we_sig, fft_bram2_port1_we => fft_bram2_port1_we_sig, fft_bram3_port1_we => fft_bram3_port1_we_sig,
+            fft_bram0_port0_en => fft_bram0_port0_en_sig, fft_bram1_port0_en => fft_bram1_port0_en_sig, fft_bram2_port0_en => fft_bram2_port0_en_sig, fft_bram3_port0_en => fft_bram3_port0_en_sig,
+            fft_bram0_port1_en => fft_bram0_port1_en_sig, fft_bram1_port1_en => fft_bram1_port1_en_sig, fft_bram2_port1_en => fft_bram2_port1_en_sig, fft_bram3_port1_en => fft_bram3_port1_en_sig,
+            fft_bram0_port0_data_in => fft_bram0_port0_data_in_sig, fft_bram1_port0_data_in => fft_bram1_port0_data_in_sig,
+            fft_bram2_port0_data_in => fft_bram2_port0_data_in_sig, fft_bram3_port0_data_in => fft_bram3_port0_data_in_sig,
+            fft_bram0_port1_data_in => fft_bram0_port1_data_in_sig, fft_bram1_port1_data_in => fft_bram1_port1_data_in_sig,
+            fft_bram2_port1_data_in => fft_bram2_port1_data_in_sig, fft_bram3_port1_data_in => fft_bram3_port1_data_in_sig,
+            fft_bram0_port0_data_out => fft_bram0_port0_data_out_sig, fft_bram1_port0_data_out => fft_bram1_port0_data_out_sig,
+            fft_bram2_port0_data_out => fft_bram2_port0_data_out_sig, fft_bram3_port0_data_out => fft_bram3_port0_data_out_sig,
+            fft_bram0_port1_data_out => fft_bram0_port1_data_out_sig, fft_bram1_port1_data_out => fft_bram1_port1_data_out_sig,
+            fft_bram2_port1_data_out => fft_bram2_port1_data_out_sig, fft_bram3_port1_data_out => fft_bram3_port1_data_out_sig,
 
             -- no Pitch Shift unit yet: same treatment
             ps_bram0_port0_addr => (others => '0'), ps_bram1_port0_addr => (others => '0'),

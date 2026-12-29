@@ -144,6 +144,7 @@ At the first release `develop` is created from `main`, and from then on the rule
 ## RTL (FPGA design)
 
 - **Export before committing.** A change made in the GUI is saved only by `prj::export` into `hw/src/vivado_project.tcl`. The pre-commit hook (`make hooks`) refuses a commit when the project differs from the last export; do not skip it with `--no-verify` to commit a change to the design.
+- **The snapshot goes with its sources, in one commit.** When `hw/src/vivado_project.tcl` changes, the commit takes the whole snapshot and every changed file of the project: RTL, IPs, constraints, testbenches, waveform configurations, and the shaders the testbenches include. Do not split the snapshot into parts, and do not commit it apart from its sources: each commit must rebuild a project that matches its files. Only files outside the project, such as documentation, go in commits of their own.
 - Simulation must pass (`make sim`, or `prj::sim_all` in the Tcl console); add or update a testbench for every behavioral change. If the repository has a lint configured (Verilator `--lint-only`, Vivado methodology checks ...), it must be clean too.
 - Timing must be met for the documented target and clock; report WNS and utilization in the pull request.
 - Commit only what cannot be regenerated: RTL, constraints, testbenches, IP packages and the snapshot `hw/src/vivado_project.tcl`. `hw/vivado/`, `work/` and `out/` are generated, and are never committed.
