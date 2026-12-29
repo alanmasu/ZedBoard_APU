@@ -514,6 +514,96 @@ module APU_tb;
     endtask
 
     // ------------------------------------------------------------------
+    // Test 12: FFT, shader test_FFT (an FFT, then an inverse FFT, then a STOP)
+    // ------------------------------------------------------------------
+
+    `include "test_FFT.svh"
+
+    // After test_AUDIO_IN in shader_mem
+    localparam int TEST_FFT_ADDR = TEST_AUDIO_IN_ADDR + TEST_AUDIO_IN_LEN;
+
+    // First word of a buffer that holds an X, -1 if none
+    function automatic int first_unknown_word(input int start, input int words);
+        for (int w = 0; w < words; w++) begin
+            if ($isunknown(aram_word(w % APU_ARAM_ROW_WORDS, start + w / APU_ARAM_ROW_WORDS))) begin
+                return w;
+            end
+        end
+        return -1;
+    endfunction
+
+    // Test 12: the FFT of a sine grain has its peak at the bin of the sine,
+    // and the inverse FFT gives the sine back. Reuses test_LOAD and
+    // load_grain of tests 7-8 to load the input.
+    task automatic test_fft();
+        // The buffers, after those of test 9: the grain, its spectrum (one
+        // complex value per word, so 256 words or 64 rows), the grain back
+        localparam int IN = 544;
+        localparam int FREQ = IN + GRAIN_ROWS;
+        localparam int FREQ_WORDS = 2 * GRAIN_WORDS;
+        localparam int OUT = FREQ + FREQ_WORDS / APU_ARAM_ROW_WORDS;
+        // A period of 32 samples puts the sine on bin 256 / 32 = 8
+        localparam int PERIOD = 32;
+        localparam int BIN = GRAIN_SAMPLES / PERIOD;
+        localparam int AMPLITUDE = 16000;
+        logic [31:0] word;
+        int peak_bin;
+        int peak_magnitude;
+        int out;
+        real dot;
+        real norm_in;
+        real norm_out;
+        int correlation;
+
+        // 1. load the grain with test_LOAD
+        apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
+        load_grain(IN, GRAIN_ROWS, IN, PERIOD, AMPLITUDE);
+
+        // 2. write the shader and set the parameters, the same for both
+        //    channels: the right pass writes the same results again
+        apu_load_shader(TEST_FFT_ADDR, TEST_FFT_WORDS);
+        apu_set_param(TEST_FFT_IN_START, IN, IN);
+        apu_set_param(TEST_FFT_FREQ_START, FREQ, FREQ);
+        apu_set_param(TEST_FFT_OUT_START, OUT, OUT);
+        apu_set_param(TEST_FFT_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        apu_set_param(TEST_FFT_FREQ_LEN, FREQ_WORDS, FREQ_WORDS);
+
+        // 3. run it
+        run_shader("test_FFT", TEST_FFT_ADDR);
+
+        // 4. the spectrum: no X, and the largest magnitude (bits 15:0 of a
+        //    word, the phase is in bits 31:16) on BIN, in the first half
+        check("first word with X in the spectrum", first_unknown_word(FREQ, FREQ_WORDS), -1);
+        peak_bin = -1;
+        peak_magnitude = 0;
+        for (int k = 0; k < FREQ_WORDS / 2; k++) begin
+            word = aram_word(k % APU_ARAM_ROW_WORDS, FREQ + k / APU_ARAM_ROW_WORDS);
+            if (!$isunknown(word) && $signed(word[15:0]) > peak_magnitude) begin
+                peak_magnitude = $signed(word[15:0]);
+                peak_bin = k;
+            end
+        end
+        check("bin with the largest magnitude", peak_bin, BIN);
+
+        // 5. the grain back: no X, and the same shape as the input. The FFT
+        //    scales its output, so the shape is compared with a correlation
+        //    instead of sample by sample.
+        check("first word with X in the grain back", first_unknown_word(OUT, GRAIN_WORDS), -1);
+        dot = 0;
+        norm_in = 0;
+        norm_out = 0;
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            out = $isunknown(aram_sample(OUT * APU_ARAM_ROW_SAMPLES + n)) ? 0 : $signed(aram_sample(OUT * APU_ARAM_ROW_SAMPLES + n));
+            dot += real'(out) * $signed(sine(n, PERIOD, AMPLITUDE));
+            norm_in += real'($signed(sine(n, PERIOD, AMPLITUDE))) ** 2;
+            norm_out += real'(out) ** 2;
+        end
+        correlation = (norm_out == 0) ? 0 : $rtoi(1000.0 * dot / ($sqrt(norm_in) * $sqrt(norm_out)));
+        check($sformatf("correlation x1000 with the input (%0d) at least 900", correlation), correlation >= 900, 1'b1);
+        test_end();
+    endtask
+
+    // ------------------------------------------------------------------
 
     initial begin
         reset_system();
@@ -531,6 +621,7 @@ module APU_tb;
         test_vpu();
         test_start_held();
         test_irq();
+        test_fft();
         test_report();
         $finish;
     end

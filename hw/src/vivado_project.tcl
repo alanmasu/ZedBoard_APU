@@ -7,6 +7,9 @@ proc checkRequiredFiles { origin_dir} {
   set files [list \
  "[file normalize "$origin_dir/src/ip/aram_bram/aram_bram.xci"]"\
  "[file normalize "$origin_dir/src/ip/instr_bram/instr_bram.xci"]"\
+ "[file normalize "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"]"\
+ "[file normalize "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"]"\
+ "[file normalize "$origin_dir/src/ip/fft/fft.xci"]"\
  "[file normalize "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_opcode_pkg.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_internal_pkg.vhd"]"\
@@ -26,6 +29,7 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/vpu/vpu_internal_pkg.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/vpu/vpuCU.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/vpu/vpu.vhd"]"\
+ "[file normalize "$origin_dir/src/hdl/apu/fourier/fft_unit.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/memory_controller/aram_mux.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/ADAU1761_interface.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/adau1761_configuraiton_data.vhd"]"\
@@ -191,6 +195,9 @@ set obj [get_filesets sources_1]
 set files [list \
  [file normalize "${origin_dir}/src/ip/aram_bram/aram_bram.xci"] \
  [file normalize "${origin_dir}/src/ip/instr_bram/instr_bram.xci"] \
+ [file normalize "${origin_dir}/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"] \
+ [file normalize "${origin_dir}/src/ip/cordic_to_polar/cordic_to_polar.xci"] \
+ [file normalize "${origin_dir}/src/ip/fft/fft.xci"] \
  [file normalize "${origin_dir}/src/ip/vpu_dsp/vpu_dsp.xci"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_opcode_pkg.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_internal_pkg.vhd"] \
@@ -210,6 +217,7 @@ set files [list \
  [file normalize "${origin_dir}/src/hdl/apu/vpu/vpu_internal_pkg.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/vpu/vpuCU.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/vpu/vpu.vhd"] \
+ [file normalize "${origin_dir}/src/hdl/apu/fourier/fft_unit.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/memory_controller/aram_mux.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/zedboard_audio/ADAU1761_interface.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/zedboard_audio/adau1761_configuraiton_data.vhd"] \
@@ -240,6 +248,33 @@ set_property -name "registered_with_manager" -value "1" -objects $file_obj
 if { ![get_property "is_locked" $file_obj] } {
   set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
 }
+
+set file "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
+}
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+
+set file "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
+}
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+
+set file "$origin_dir/src/ip/fft/fft.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
+}
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
 
 set file "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"
 set file [file normalize $file]
@@ -336,6 +371,11 @@ set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
 
 set file "$origin_dir/src/hdl/apu/vpu/vpu.vhd"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
+
+set file "$origin_dir/src/hdl/apu/fourier/fft_unit.vhd"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "VHDL 2008" -objects $file_obj
@@ -549,6 +589,15 @@ if { [get_files [list aram_bram.xci]] == "" } {
 if { [get_files [list instr_bram.xci]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/ip/instr_bram/instr_bram.xci
 }
+if { [get_files [list cordic_to_cartesian.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci
+}
+if { [get_files [list cordic_to_polar.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci
+}
+if { [get_files [list fft.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/fft/fft.xci
+}
 if { [get_files [list vpu_dsp.xci]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/ip/vpu_dsp/vpu_dsp.xci
 }
@@ -606,6 +655,9 @@ if { [get_files [list vpuCU.vhd]] == "" } {
 if { [get_files [list vpu.vhd]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/vpu/vpu.vhd
 }
+if { [get_files [list fft_unit.vhd]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/fourier/fft_unit.vhd
+}
 if { [get_files [list aram_mux.vhd]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/hdl/apu/memory_controller/aram_mux.vhd
 }
@@ -660,8 +712,8 @@ proc cr_bd_system { parentCell } {
   xilinx.com:ip:processing_system7:5.5\
   xilinx.com:ip:axi_bram_ctrl:4.1\
   xilinx.com:ip:proc_sys_reset:5.0\
-  xilinx.com:ip:xlslice:1.0\
   xilinx.com:ip:smartconnect:1.0\
+  xilinx.com:inline_hdl:ilslice:1.0\
   "
 
    set list_ips_missing ""
@@ -1043,18 +1095,18 @@ proc cr_bd_system { parentCell } {
   # Create instance: rst_ps7_0_100M, and set properties
   set rst_ps7_0_100M [ create_bd_cell -type ip -vlnv xilinx.com:ip:proc_sys_reset:5.0 rst_ps7_0_100M ]
 
-  # Create instance: apu_addr_slice, and set properties
-  set apu_addr_slice [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 apu_addr_slice ]
+  # Create instance: axi_smc, and set properties
+  set axi_smc [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc ]
+  set_property CONFIG.NUM_SI {1} $axi_smc
+
+
+  # Create instance: ilslice_0, and set properties
+  set ilslice_0 [ create_bd_cell -type inline_hdl -vlnv xilinx.com:inline_hdl:ilslice:1.0 ilslice_0 ]
   set_property -dict [list \
     CONFIG.DIN_FROM {12} \
     CONFIG.DIN_TO {2} \
     CONFIG.DIN_WIDTH {13} \
-  ] $apu_addr_slice
-
-
-  # Create instance: axi_smc, and set properties
-  set axi_smc [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 axi_smc ]
-  set_property CONFIG.NUM_SI {1} $axi_smc
+  ] $ilslice_0
 
 
   # Create interface connections
@@ -1086,16 +1138,16 @@ proc cr_bd_system { parentCell } {
   [get_bd_pins processing_system7_0/IRQ_F2P]
   connect_bd_net -net Net  [get_bd_ports AC_SDA] \
   [get_bd_pins APU_0/AC_SDA]
-  connect_bd_net -net apu_addr_slice_Dout  [get_bd_pins apu_addr_slice/Dout] \
-  [get_bd_pins APU_0/addr]
   connect_bd_net -net apu_ctrl_bram_addr_a  [get_bd_pins apu_ctrl/bram_addr_a] \
-  [get_bd_pins apu_addr_slice/Din]
+  [get_bd_pins ilslice_0/Din]
   connect_bd_net -net apu_ctrl_bram_en_a  [get_bd_pins apu_ctrl/bram_en_a] \
   [get_bd_pins APU_0/en]
   connect_bd_net -net apu_ctrl_bram_we_a  [get_bd_pins apu_ctrl/bram_we_a] \
   [get_bd_pins APU_0/we]
   connect_bd_net -net apu_ctrl_bram_wrdata_a  [get_bd_pins apu_ctrl/bram_wrdata_a] \
   [get_bd_pins APU_0/data_in]
+  connect_bd_net -net ilslice_0_Dout  [get_bd_pins ilslice_0/Dout] \
+  [get_bd_pins APU_0/addr]
   connect_bd_net -net processing_system7_0_FCLK_CLK0  [get_bd_pins processing_system7_0/FCLK_CLK0] \
   [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
   [get_bd_pins rst_ps7_0_100M/slowest_sync_clk] \
@@ -1116,54 +1168,54 @@ proc cr_bd_system { parentCell } {
   # Perform GUI Layout
   regenerate_bd_layout -layout_string {
    "ActiveEmotionalView":"Default View",
-   "Default View_ScaleFactor":"0.773406",
-   "Default View_TopLeft":"-150,3",
+   "Default View_ScaleFactor":"0.689238",
+   "Default View_TopLeft":"-244,3",
    "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:21.0 TLS
 #  -string -flagsOSRD
-preplace port DDR -pg 1 -lvl 4 -x 1250 -y 80 -defaultsOSRD
-preplace port FIXED_IO -pg 1 -lvl 4 -x 1250 -y 100 -defaultsOSRD
-preplace port port-id_AC_ADR0 -pg 1 -lvl 4 -x 1250 -y 520 -defaultsOSRD
-preplace port port-id_AC_ADR1 -pg 1 -lvl 4 -x 1250 -y 540 -defaultsOSRD
-preplace port port-id_AC_GPIO0 -pg 1 -lvl 4 -x 1250 -y 560 -defaultsOSRD
-preplace port port-id_AC_GPIO1 -pg 1 -lvl 0 -x -10 -y 550 -defaultsOSRD
-preplace port port-id_AC_GPIO2 -pg 1 -lvl 0 -x -10 -y 570 -defaultsOSRD
-preplace port port-id_AC_GPIO3 -pg 1 -lvl 0 -x -10 -y 590 -defaultsOSRD
-preplace port port-id_AC_MCLK -pg 1 -lvl 4 -x 1250 -y 580 -defaultsOSRD
-preplace port port-id_AC_SCK -pg 1 -lvl 4 -x 1250 -y 600 -defaultsOSRD
-preplace port port-id_AC_SDA -pg 1 -lvl 4 -x 1250 -y 620 -defaultsOSRD
+preplace port DDR -pg 1 -lvl 4 -x 1240 -y 80 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 4 -x 1240 -y 100 -defaultsOSRD
+preplace port port-id_AC_ADR0 -pg 1 -lvl 4 -x 1240 -y 610 -defaultsOSRD
+preplace port port-id_AC_ADR1 -pg 1 -lvl 4 -x 1240 -y 630 -defaultsOSRD
+preplace port port-id_AC_GPIO0 -pg 1 -lvl 4 -x 1240 -y 650 -defaultsOSRD
+preplace port port-id_AC_GPIO1 -pg 1 -lvl 0 -x 0 -y 640 -defaultsOSRD
+preplace port port-id_AC_GPIO2 -pg 1 -lvl 0 -x 0 -y 660 -defaultsOSRD
+preplace port port-id_AC_GPIO3 -pg 1 -lvl 0 -x 0 -y 680 -defaultsOSRD
+preplace port port-id_AC_MCLK -pg 1 -lvl 4 -x 1240 -y 670 -defaultsOSRD
+preplace port port-id_AC_SCK -pg 1 -lvl 4 -x 1240 -y 690 -defaultsOSRD
+preplace port port-id_AC_SDA -pg 1 -lvl 4 -x 1240 -y 710 -defaultsOSRD
 preplace inst processing_system7_0 -pg 1 -lvl 1 -x 260 -y 160 -defaultsOSRD
-preplace inst APU_0 -pg 1 -lvl 2 -x 690 -y 590 -defaultsOSRD
-preplace inst apu_ctrl -pg 1 -lvl 3 -x 1020 -y 250 -defaultsOSRD
-preplace inst rst_ps7_0_100M -pg 1 -lvl 1 -x 260 -y 450 -defaultsOSRD
-preplace inst apu_addr_slice -pg 1 -lvl 1 -x 260 -y 650 -defaultsOSRD
-preplace inst axi_smc -pg 1 -lvl 2 -x 690 -y 230 -defaultsOSRD
-preplace netloc AC_GPIO1_1 1 0 2 NJ 550 NJ
-preplace netloc AC_GPIO2_1 1 0 2 NJ 570 NJ
-preplace netloc AC_GPIO3_1 1 0 2 NJ 590 NJ
-preplace netloc APU_0_AC_ADR0 1 2 2 NJ 520 NJ
-preplace netloc APU_0_AC_ADR1 1 2 2 NJ 540 NJ
-preplace netloc APU_0_AC_GPIO0 1 2 2 NJ 560 NJ
-preplace netloc APU_0_AC_MCLK 1 2 2 NJ 580 NJ
-preplace netloc APU_0_AC_SCK 1 2 2 NJ 600 NJ
-preplace netloc APU_0_data_out 1 2 2 NJ 640 1230
-preplace netloc Net 1 2 2 NJ 620 NJ
-preplace netloc apu_addr_slice_Dout 1 1 1 NJ 650
-preplace netloc apu_ctrl_bram_addr_a 1 0 4 30 350 490J 360 NJ 360 1200
-preplace netloc apu_ctrl_bram_en_a 1 1 3 530 380 NJ 380 1220
-preplace netloc apu_ctrl_bram_we_a 1 1 3 520 370 NJ 370 1190
-preplace netloc apu_ctrl_bram_wrdata_a 1 1 3 540 390 NJ 390 1210
-preplace netloc processing_system7_0_FCLK_CLK0 1 0 3 20 580 500 320 840
-preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 2 40 560 480
-preplace netloc rst_ps7_0_100M_interconnect_aresetn 1 1 1 490 470n
-preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 1 2 510 310 850
-preplace netloc APU_0_irq 1 0 3 10 730 NJ 730 840
-preplace netloc axi_smc_M00_AXI 1 2 1 N 230
+preplace inst APU_0 -pg 1 -lvl 2 -x 690 -y 680 -defaultsOSRD
+preplace inst apu_ctrl -pg 1 -lvl 3 -x 1020 -y 210 -defaultsOSRD
+preplace inst rst_ps7_0_100M -pg 1 -lvl 1 -x 260 -y 430 -defaultsOSRD
+preplace inst axi_smc -pg 1 -lvl 2 -x 690 -y 190 -defaultsOSRD
+preplace inst ilslice_0 -pg 1 -lvl 1 -x 260 -y 740 -defaultsOSRD
+preplace netloc AC_GPIO1_1 1 0 2 NJ 640 NJ
+preplace netloc AC_GPIO2_1 1 0 2 NJ 660 NJ
+preplace netloc AC_GPIO3_1 1 0 2 NJ 680 NJ
+preplace netloc APU_0_AC_ADR0 1 2 2 NJ 610 NJ
+preplace netloc APU_0_AC_ADR1 1 2 2 NJ 630 NJ
+preplace netloc APU_0_AC_GPIO0 1 2 2 NJ 650 NJ
+preplace netloc APU_0_AC_MCLK 1 2 2 NJ 670 NJ
+preplace netloc APU_0_AC_SCK 1 2 2 NJ 690 NJ
+preplace netloc APU_0_data_out 1 2 2 NJ 730 1210
+preplace netloc APU_0_irq 1 0 3 40 320 490J 330 840
+preplace netloc Net 1 2 2 NJ 710 NJ
+preplace netloc apu_ctrl_bram_addr_a 1 0 4 40 820 NJ 820 NJ 820 1220
+preplace netloc apu_ctrl_bram_en_a 1 1 3 530 320 NJ 320 1200
+preplace netloc apu_ctrl_bram_we_a 1 1 3 540 340 NJ 340 1190
+preplace netloc apu_ctrl_bram_wrdata_a 1 1 3 520 70 NJ 70 1200
+preplace netloc ilslice_0_Dout 1 1 1 NJ 740
+preplace netloc processing_system7_0_FCLK_CLK0 1 0 3 30 530 510 270 840
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 2 40 330 480
+preplace netloc rst_ps7_0_100M_interconnect_aresetn 1 1 1 480 450n
+preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 1 2 500 280 850
+preplace netloc axi_smc_M00_AXI 1 2 1 N 190
 preplace netloc processing_system7_0_DDR 1 1 3 NJ 80 NJ 80 NJ
 preplace netloc processing_system7_0_FIXED_IO 1 1 3 NJ 100 NJ 100 NJ
 preplace netloc processing_system7_0_M_AXI_GP0 1 1 1 480 160n
-levelinfo -pg 1 -10 260 690 1020 1250
-pagesize -pg 1 -db -bbox -sgen -130 0 1370 740
+levelinfo -pg 1 0 260 690 1020 1240
+pagesize -pg 1 -db -bbox -sgen -120 0 1360 830
 "
 }
 
