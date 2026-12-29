@@ -86,12 +86,30 @@ wire apu_clk = `APU_CORE.clk;
 wire apu_cu_we = `APU_CORE.iwe_sig;
 wire [10:0] apu_cu_addr = `APU_CORE.iaddr_sig;
 wire [31:0] apu_cu_data = `APU_CORE.idata_in_sig;
+wire apu_irq = `APU_CORE.irq;
 int apu_shader_starts = 0;
 always @(negedge apu_clk) begin
     if (apu_cu_we === 1'b1 && apu_cu_addr === '0 && apu_cu_data[1] === 1'b1) begin
         apu_shader_starts++;
     end
 end
+
+// Rising edges of the interrupt of the APU
+int apu_irq_edges = 0;
+always @(posedge apu_irq) begin
+    apu_irq_edges++;
+end
+
+// Waits until the interrupt of the APU has risen edges times in all, for at
+// most timeout: ok is 0 if it has not
+task automatic apu_wait_irq(input int edges, input time timeout, output bit ok);
+    time deadline;
+    deadline = $time + timeout;
+    while (apu_irq_edges < edges && $time < deadline) begin
+        @(posedge apu_clk);
+    end
+    ok = apu_irq_edges >= edges;
+endtask
 
 // Starts the shader at address addr with the handshake of apu.h: wait until
 // the APU is idle, set START with the address, wait until the APU is busy,

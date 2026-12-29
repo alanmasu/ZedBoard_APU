@@ -9,6 +9,9 @@
 #include <stdio.h>
 #include <math.h>
 #include "xgpiops.h"
+#include "xscugic.h"
+#include "xil_exception.h"
+#include "xiltimer.h"
 #include "sleep.h"
 #include "apu.h"
 #include "common.h"
@@ -17,6 +20,7 @@
 #include "test_NOP.h"
 #include "test_LOAD.h"
 #include "test_VPU.h"
+#include "test_AUDIO_IN.h"
 
 /* ------------------------------------------------------------------ */
 /* Common to all the tests                                             */
@@ -286,6 +290,85 @@ static void test_start_held(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 11: interrupt, shader test_AUDIO_IN (an AUDIO_IN, then a STOP) */
+/* ------------------------------------------------------------------ */
+
+/* IRQ_F2P[0] of the PS7 is the shared peripheral interrupt 61 of the GIC */
+#define APU_IRQ_ID 61
+/* Trigger type of the GIC for a rising edge */
+#define GIC_RISING_EDGE 0x3
+#define APU_IRQ_PRIORITY 0xA0
+
+/* After the shaders of the other tests, as in APU_tb */
+#define TEST_AUDIO_IN_ADDR 64
+#define TEST_AUDIO_IN_BUF 0
+
+/* 48 kHz, 256 samples per grain: 187.5 grains per second */
+#define IRQ_TEST_SECONDS 10
+#define IRQ_TEST_EXPECTED 1875
+/* One grain more or less, at the two ends of the window */
+#define IRQ_TEST_TOLERANCE 1
+
+static XScuGic gic;
+static volatile uint32_t irq_count = 0;
+static volatile int grain_waiting = 0;
+
+/* Only counts: the main loop reads the grain */
+static void apu_irq_handler(void *data)
+{
+    (void) data;
+    irq_count++;
+    grain_waiting = 1;
+}
+
+static void init_interrupts(void)
+{
+    XScuGic_Config *config = XScuGic_LookupConfig(XPAR_XSCUGIC_0_BASEADDR);
+    XScuGic_CfgInitialize(&gic, config, config->CpuBaseAddress);
+    Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_INT, (Xil_ExceptionHandler) XScuGic_InterruptHandler, &gic);
+    Xil_ExceptionEnable();
+    XScuGic_SetPriorityTriggerType(&gic, APU_IRQ_ID, APU_IRQ_PRIORITY, GIC_RISING_EDGE);
+    XScuGic_Connect(&gic, APU_IRQ_ID, apu_irq_handler, NULL);
+    XScuGic_Enable(&gic, APU_IRQ_ID);
+}
+
+/*
+ * Test 11: one interrupt per grain for IRQ_TEST_SECONDS, reading each grain
+ * with test_AUDIO_IN so that the next one raises the interrupt again
+ */
+static void test_irq(void)
+{
+    XTime start;
+    XTime now;
+    XTime end;
+    uint32_t count;
+    // 1. write the shader and its buffer, as test 11 of APU_tb
+    apu_load_shader(APU, TEST_AUDIO_IN_ADDR, test_AUDIO_IN_words, TEST_AUDIO_IN_LEN);
+    apu_set_param(APU, TEST_AUDIO_IN_BUF_START, TEST_AUDIO_IN_BUF, TEST_AUDIO_IN_BUF + GRAIN_ROWS);
+    apu_set_param(APU, TEST_AUDIO_IN_BUF_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    // 2. read the grain that has been waiting since the reset, then count
+    //    from zero
+    run_shader("test_AUDIO_IN", TEST_AUDIO_IN_ADDR);
+    grain_waiting = 0;
+    irq_count = 0;
+    // 3. for IRQ_TEST_SECONDS read every grain the interrupt announces
+    XTime_GetTime(&start);
+    end = start + (XTime) IRQ_TEST_SECONDS * COUNTS_PER_SECOND;
+    do {
+        if (grain_waiting) {
+            grain_waiting = 0;
+            run_shader("test_AUDIO_IN", TEST_AUDIO_IN_ADDR);
+        }
+        XTime_GetTime(&now);
+    } while (now < end);
+    count = irq_count;
+    // 4. one interrupt per grain
+    printf("Test #%d: %lu interrupts in %d s, expected %d\n", testN, (unsigned long) count, IRQ_TEST_SECONDS, IRQ_TEST_EXPECTED);
+    check("interrupts within the tolerance", count + IRQ_TEST_TOLERANCE >= IRQ_TEST_EXPECTED && count <= IRQ_TEST_EXPECTED + IRQ_TEST_TOLERANCE, 1);
+    test_end();
+}
+
+/* ------------------------------------------------------------------ */
 
 static void init_start_button(void)
 {
@@ -308,6 +391,7 @@ static void wait_start_button(void)
 int main(void)
 {
     init_start_button();
+    init_interrupts();
     printf("\nTestApp, built %s %s\n", __DATE__, __TIME__);
 
     while (1) {
@@ -326,6 +410,7 @@ int main(void)
         test_load();
         test_vpu();
         test_start_held();
+        test_irq();
         test_report();
     }
     return 0;
