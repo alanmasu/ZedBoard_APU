@@ -40,6 +40,10 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
  "[file normalize "$origin_dir/src/sim/APU_tb.sv"]"\
  "[file normalize "$origin_dir/src/sim/wcfg/APU_tb_behav.wcfg"]"\
+ "[file normalize "$origin_dir/src/sim/common/common.svh"]"\
+ "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
+ "[file normalize "$origin_dir/src/sim/APU_tb.sv"]"\
+ "[file normalize "$origin_dir/src/sim/wcfg/APU_tb_behav.wcfg"]"\
  "[file normalize "$origin_dir/scripts/write_bitstream_pre.tcl"]"\
   ]
   foreach ifile $files {
@@ -468,6 +472,52 @@ set_property -name "sim_wrapper_top" -value "1" -objects $obj
 set_property -name "top" -value "APU_tb" -objects $obj
 set_property -name "top_auto_set" -value "0" -objects $obj
 set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
+set_property -name "xsim.simulate.log_all_signals" -value "1" -objects $obj
+set_property -name "xsim.simulate.runtime" -value "all" -objects $obj
+
+# Create 'sim_APU_tb_fast' fileset (if not found)
+if {[string equal [get_filesets -quiet sim_APU_tb_fast] ""]} {
+  create_fileset -simset sim_APU_tb_fast
+}
+
+# Set 'sim_APU_tb_fast' fileset object
+set obj [get_filesets sim_APU_tb_fast]
+set files [list \
+ [file normalize "${origin_dir}/src/sim/common/common.svh"] \
+ [file normalize "${origin_dir}/src/sim/common/apu.svh"] \
+ [file normalize "${origin_dir}/src/sim/APU_tb.sv"] \
+ [file normalize "${origin_dir}/src/sim/wcfg/APU_tb_behav.wcfg"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sim_APU_tb_fast' fileset file properties for remote files
+set file "$origin_dir/src/sim/common/common.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb_fast] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/common/apu.svh"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb_fast] [list "*$file"]]
+set_property -name "file_type" -value "Verilog Header" -objects $file_obj
+
+set file "$origin_dir/src/sim/APU_tb.sv"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sim_APU_tb_fast] [list "*$file"]]
+set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
+
+
+# Set 'sim_APU_tb_fast' fileset file properties for local files
+# None
+
+# Set 'sim_APU_tb_fast' fileset properties
+set obj [get_filesets sim_APU_tb_fast]
+set_property -name "include_dirs" -value "[file normalize "$origin_dir/src/sim/common"] [file normalize "$origin_dir/../out/shaders/tests"]" -objects $obj
+set_property -name "sim_wrapper_top" -value "1" -objects $obj
+set_property -name "top" -value "APU_tb" -objects $obj
+set_property -name "top_auto_set" -value "0" -objects $obj
+set_property -name "top_lib" -value "xil_defaultlib" -objects $obj
+set_property -name "verilog_define" -value "APU_TB_FAST_CODEC" -objects $obj
 set_property -name "xsim.simulate.log_all_signals" -value "1" -objects $obj
 set_property -name "xsim.simulate.runtime" -value "all" -objects $obj
 
