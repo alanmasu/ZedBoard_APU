@@ -760,6 +760,7 @@ proc cr_bd_system { parentCell } {
     CONFIG.PCW_GPIO_MIO_GPIO_ENABLE {1} \
     CONFIG.PCW_GPIO_MIO_GPIO_IO {MIO} \
     CONFIG.PCW_I2C_RESET_ENABLE {1} \
+    CONFIG.PCW_IRQ_F2P_INTR {1} \
     CONFIG.PCW_MIO_0_IOTYPE {LVCMOS 3.3V} \
     CONFIG.PCW_MIO_0_PULLUP {enabled} \
     CONFIG.PCW_MIO_0_SLEW {slow} \
@@ -968,6 +969,7 @@ proc cr_bd_system { parentCell } {
     CONFIG.PCW_USB0_USB0_IO {MIO 28 .. 39} \
     CONFIG.PCW_USB_RESET_ENABLE {1} \
     CONFIG.PCW_USB_RESET_SELECT {Share reset pin} \
+    CONFIG.PCW_USE_FABRIC_INTERRUPT {1} \
     CONFIG.PCW_USE_M_AXI_GP0 {1} \
   ] $processing_system7_0
 
@@ -1030,6 +1032,8 @@ proc cr_bd_system { parentCell } {
   [get_bd_ports AC_SCK]
   connect_bd_net -net APU_0_data_out  [get_bd_pins APU_0/data_out] \
   [get_bd_pins apu_ctrl/bram_rddata_a]
+  connect_bd_net -net APU_0_irq  [get_bd_pins APU_0/irq] \
+  [get_bd_pins processing_system7_0/IRQ_F2P]
   connect_bd_net -net Net  [get_bd_ports AC_SDA] \
   [get_bd_pins APU_0/AC_SDA]
   connect_bd_net -net apu_addr_slice_Dout  [get_bd_pins apu_addr_slice/Dout] \
@@ -1046,8 +1050,8 @@ proc cr_bd_system { parentCell } {
   [get_bd_pins processing_system7_0/M_AXI_GP0_ACLK] \
   [get_bd_pins rst_ps7_0_100M/slowest_sync_clk] \
   [get_bd_pins apu_ctrl/s_axi_aclk] \
-  [get_bd_pins APU_0/clk] \
-  [get_bd_pins axi_smc/aclk]
+  [get_bd_pins axi_smc/aclk] \
+  [get_bd_pins APU_0/clk]
   connect_bd_net -net processing_system7_0_FCLK_RESET0_N  [get_bd_pins processing_system7_0/FCLK_RESET0_N] \
   [get_bd_pins rst_ps7_0_100M/ext_reset_in]
   connect_bd_net -net rst_ps7_0_100M_interconnect_aresetn  [get_bd_pins rst_ps7_0_100M/interconnect_aresetn] \
@@ -1062,53 +1066,54 @@ proc cr_bd_system { parentCell } {
   # Perform GUI Layout
   regenerate_bd_layout -layout_string {
    "ActiveEmotionalView":"Default View",
-   "Default View_ScaleFactor":"0.600404",
-   "Default View_TopLeft":"-123,-115",
+   "Default View_ScaleFactor":"0.773406",
+   "Default View_TopLeft":"-150,3",
    "ExpandedHierarchyInLayout":"",
    "guistr":"# # String gsaved with Nlview 7.8.0 2024-04-26 e1825d835c VDI=44 GEI=38 GUI=JA:21.0 TLS
 #  -string -flagsOSRD
-preplace port DDR -pg 1 -lvl 6 -x 1740 -y 80 -defaultsOSRD
-preplace port FIXED_IO -pg 1 -lvl 6 -x 1740 -y 100 -defaultsOSRD
-preplace port port-id_AC_ADR0 -pg 1 -lvl 6 -x 1740 -y 450 -defaultsOSRD
-preplace port port-id_AC_ADR1 -pg 1 -lvl 6 -x 1740 -y 470 -defaultsOSRD
-preplace port port-id_AC_GPIO0 -pg 1 -lvl 6 -x 1740 -y 490 -defaultsOSRD
-preplace port port-id_AC_GPIO1 -pg 1 -lvl 0 -x 0 -y 640 -defaultsOSRD
-preplace port port-id_AC_GPIO2 -pg 1 -lvl 0 -x 0 -y 660 -defaultsOSRD
-preplace port port-id_AC_GPIO3 -pg 1 -lvl 0 -x 0 -y 680 -defaultsOSRD
-preplace port port-id_AC_MCLK -pg 1 -lvl 6 -x 1740 -y 510 -defaultsOSRD
-preplace port port-id_AC_SCK -pg 1 -lvl 6 -x 1740 -y 530 -defaultsOSRD
-preplace port port-id_AC_SDA -pg 1 -lvl 6 -x 1740 -y 550 -defaultsOSRD
-preplace inst processing_system7_0 -pg 1 -lvl 1 -x 250 -y 160 -defaultsOSRD
-preplace inst APU_0 -pg 1 -lvl 5 -x 1570 -y 510 -defaultsOSRD
-preplace inst apu_ctrl -pg 1 -lvl 3 -x 980 -y 610 -defaultsOSRD
-preplace inst rst_ps7_0_100M -pg 1 -lvl 1 -x 250 -y 430 -defaultsOSRD
-preplace inst apu_addr_slice -pg 1 -lvl 4 -x 1290 -y 580 -defaultsOSRD
-preplace inst axi_smc -pg 1 -lvl 2 -x 640 -y 370 -defaultsOSRD
-preplace netloc AC_GPIO1_1 1 0 5 NJ 640 500J 470 NJ 470 NJ 470 NJ
-preplace netloc AC_GPIO2_1 1 0 5 NJ 660 NJ 660 780J 490 NJ 490 NJ
-preplace netloc AC_GPIO3_1 1 0 5 NJ 680 NJ 680 810J 500 NJ 500 1400J
-preplace netloc APU_0_AC_ADR0 1 5 1 NJ 450
-preplace netloc APU_0_AC_ADR1 1 5 1 NJ 470
-preplace netloc APU_0_AC_GPIO0 1 5 1 NJ 490
-preplace netloc APU_0_AC_MCLK 1 5 1 NJ 510
-preplace netloc APU_0_AC_SCK 1 5 1 NJ 530
-preplace netloc APU_0_data_out 1 3 3 1160J 660 NJ 660 1720
-preplace netloc Net 1 5 1 NJ 550
-preplace netloc apu_addr_slice_Dout 1 4 1 1410J 570n
-preplace netloc apu_ctrl_bram_addr_a 1 3 1 N 580
-preplace netloc apu_ctrl_bram_en_a 1 3 2 N 640 1400J
-preplace netloc apu_ctrl_bram_we_a 1 3 2 1150 520 1400J
-preplace netloc apu_ctrl_bram_wrdata_a 1 3 2 1170 650 1410J
-preplace netloc processing_system7_0_FCLK_CLK0 1 0 5 20 530 480 460 800 430 NJ 430 NJ
-preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 2 30 320 470
-preplace netloc rst_ps7_0_100M_interconnect_aresetn 1 1 4 NJ 450 NJ 450 NJ 450 N
-preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 1 2 490 630 N
-preplace netloc axi_smc_M00_AXI 1 2 1 790 370n
-preplace netloc processing_system7_0_DDR 1 1 5 NJ 80 NJ 80 NJ 80 NJ 80 NJ
-preplace netloc processing_system7_0_FIXED_IO 1 1 5 NJ 100 NJ 100 NJ 100 NJ 100 NJ
-preplace netloc processing_system7_0_M_AXI_GP0 1 1 1 490 160n
-levelinfo -pg 1 0 250 640 980 1290 1570 1740
-pagesize -pg 1 -db -bbox -sgen -120 0 1860 720
+preplace port DDR -pg 1 -lvl 4 -x 1250 -y 80 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 4 -x 1250 -y 100 -defaultsOSRD
+preplace port port-id_AC_ADR0 -pg 1 -lvl 4 -x 1250 -y 520 -defaultsOSRD
+preplace port port-id_AC_ADR1 -pg 1 -lvl 4 -x 1250 -y 540 -defaultsOSRD
+preplace port port-id_AC_GPIO0 -pg 1 -lvl 4 -x 1250 -y 560 -defaultsOSRD
+preplace port port-id_AC_GPIO1 -pg 1 -lvl 0 -x -10 -y 550 -defaultsOSRD
+preplace port port-id_AC_GPIO2 -pg 1 -lvl 0 -x -10 -y 570 -defaultsOSRD
+preplace port port-id_AC_GPIO3 -pg 1 -lvl 0 -x -10 -y 590 -defaultsOSRD
+preplace port port-id_AC_MCLK -pg 1 -lvl 4 -x 1250 -y 580 -defaultsOSRD
+preplace port port-id_AC_SCK -pg 1 -lvl 4 -x 1250 -y 600 -defaultsOSRD
+preplace port port-id_AC_SDA -pg 1 -lvl 4 -x 1250 -y 620 -defaultsOSRD
+preplace inst processing_system7_0 -pg 1 -lvl 1 -x 260 -y 160 -defaultsOSRD
+preplace inst APU_0 -pg 1 -lvl 2 -x 690 -y 590 -defaultsOSRD
+preplace inst apu_ctrl -pg 1 -lvl 3 -x 1020 -y 250 -defaultsOSRD
+preplace inst rst_ps7_0_100M -pg 1 -lvl 1 -x 260 -y 450 -defaultsOSRD
+preplace inst apu_addr_slice -pg 1 -lvl 1 -x 260 -y 650 -defaultsOSRD
+preplace inst axi_smc -pg 1 -lvl 2 -x 690 -y 230 -defaultsOSRD
+preplace netloc AC_GPIO1_1 1 0 2 NJ 550 NJ
+preplace netloc AC_GPIO2_1 1 0 2 NJ 570 NJ
+preplace netloc AC_GPIO3_1 1 0 2 NJ 590 NJ
+preplace netloc APU_0_AC_ADR0 1 2 2 NJ 520 NJ
+preplace netloc APU_0_AC_ADR1 1 2 2 NJ 540 NJ
+preplace netloc APU_0_AC_GPIO0 1 2 2 NJ 560 NJ
+preplace netloc APU_0_AC_MCLK 1 2 2 NJ 580 NJ
+preplace netloc APU_0_AC_SCK 1 2 2 NJ 600 NJ
+preplace netloc APU_0_data_out 1 2 2 NJ 640 1230
+preplace netloc Net 1 2 2 NJ 620 NJ
+preplace netloc apu_addr_slice_Dout 1 1 1 NJ 650
+preplace netloc apu_ctrl_bram_addr_a 1 0 4 30 350 490J 360 NJ 360 1200
+preplace netloc apu_ctrl_bram_en_a 1 1 3 530 380 NJ 380 1220
+preplace netloc apu_ctrl_bram_we_a 1 1 3 520 370 NJ 370 1190
+preplace netloc apu_ctrl_bram_wrdata_a 1 1 3 540 390 NJ 390 1210
+preplace netloc processing_system7_0_FCLK_CLK0 1 0 3 20 580 500 320 840
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 0 2 40 560 480
+preplace netloc rst_ps7_0_100M_interconnect_aresetn 1 1 1 490 470n
+preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 1 2 510 310 850
+preplace netloc APU_0_irq 1 0 3 10 730 NJ 730 840
+preplace netloc axi_smc_M00_AXI 1 2 1 N 230
+preplace netloc processing_system7_0_DDR 1 1 3 NJ 80 NJ 80 NJ
+preplace netloc processing_system7_0_FIXED_IO 1 1 3 NJ 100 NJ 100 NJ
+preplace netloc processing_system7_0_M_AXI_GP0 1 1 1 480 160n
+levelinfo -pg 1 -10 260 690 1020 1250
+pagesize -pg 1 -db -bbox -sgen -130 0 1370 740
 "
 }
 

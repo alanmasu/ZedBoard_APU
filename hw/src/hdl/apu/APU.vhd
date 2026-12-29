@@ -32,11 +32,21 @@ entity APU is
         we, en   : in  std_logic;
         addr     : in  std_logic_vector(INSTR_ADDR_SIZE-1 downto 0);
         data_in  : in  std_logic_vector(ARAM_WORD_SIZE-1 downto 0);
-        data_out : out std_logic_vector(ARAM_WORD_SIZE-1 downto 0)
+        data_out : out std_logic_vector(ARAM_WORD_SIZE-1 downto 0);
+
+        -- interrupt to the PS7 (IRQ_F2P): high while a new grain is ready
+        irq      : out std_logic
     );
 end APU;
 
 architecture Behavioral of APU is
+
+    -- The block design sees irq as a rising-edge interrupt, and the device
+    -- tree generated from the .xsa gets the same trigger type.
+    attribute X_INTERFACE_INFO : string;
+    attribute X_INTERFACE_PARAMETER : string;
+    attribute X_INTERFACE_INFO of irq : signal is "xilinx.com:signal:interrupt:1.0 irq INTERRUPT";
+    attribute X_INTERFACE_PARAMETER of irq : signal is "XIL_INTERFACENAME irq, SENSITIVITY EDGE_RISING";
 
     -- Address width of the aram_bram IP (Write_Depth_A = 24576 -> 15 bits).
     -- A-ram addresses are ARAM_ADDR_SIZE wide; only the low bits reach the IP.
@@ -141,6 +151,11 @@ begin
 
     -- new_grain: level while either channel's audio_in unit has a full grain waiting
     aio_new_grain_sig <= grain_ready_l_sig or grain_ready_r_sig;
+
+    -- irq: the level of new_grain. The interrupt controller takes its rising
+    -- edge, when a grain is ready and the previous one has been read by
+    -- AUDIO_IN, and the level stays until AUDIO_IN reads the new one.
+    irq <= aio_new_grain_sig;
 
     cu : entity work.AudioCU
         generic map (

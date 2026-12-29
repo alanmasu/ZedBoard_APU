@@ -23,12 +23,41 @@ module APU_tb;
     wire ps_porb_pin = ps_porb;
     wire ps_srstb_pin = ps_srstb;
 
-    // Only the pins the simulation needs: the clock and the resets of the PS.
-    // The codec is not simulated, so its pins are left unconnected.
+    // The I2S clocks of the codec, which is the master: a frame of 64 bclk
+    // per sample, the left/right clock lr high for one half. Off until a test
+    // sets i2s_on, so that no grain arrives during the other tests. bclk is
+    // faster than on the board (3.072 MHz) to shorten the simulation, since
+    // the APU counts samples, not time: 25 MHz, the fastest that the I2S
+    // interface still sees, because it samples bclk with the clk of the APU
+    // (100 MHz) and needs it at 1 and at 0 for two cycles each.
+    localparam time I2S_BCLK_PERIOD = 40ns;
+    localparam time I2S_SAMPLE_PERIOD = 64 * I2S_BCLK_PERIOD;
+    logic i2s_on = 1'b0;
+    logic i2s_bclk = 1'b0;
+    logic i2s_lr = 1'b0;
+    int i2s_bit = 0;
+
+    always begin
+        #(I2S_BCLK_PERIOD / 2);
+        if (i2s_on) begin
+            i2s_bclk = ~i2s_bclk;
+            if (i2s_bclk == 1'b0) begin
+                i2s_bit = (i2s_bit + 1) % 64;
+                i2s_lr = i2s_bit >= 32;
+            end
+        end
+    end
+
+    // Only the pins the simulation needs: the clock and the resets of the PS,
+    // and the I2S clocks of the codec, with silence as data. The I2C of the
+    // codec is not simulated.
     system_wrapper dut (
         .FIXED_IO_ps_clk(ps_clk_pin),
         .FIXED_IO_ps_porb(ps_porb_pin),
-        .FIXED_IO_ps_srstb(ps_srstb_pin)
+        .FIXED_IO_ps_srstb(ps_srstb_pin),
+        .AC_GPIO1(1'b0),
+        .AC_GPIO2(i2s_bclk),
+        .AC_GPIO3(i2s_lr)
     );
 
     `include "common.svh"
@@ -438,6 +467,48 @@ module APU_tb;
     endtask
 
     // ------------------------------------------------------------------
+    // Test 11: interrupt, shader test_AUDIO_IN (an AUDIO_IN, then a STOP)
+    // ------------------------------------------------------------------
+
+    `include "test_AUDIO_IN.svh"
+
+    // After the shaders of the other tests in shader_mem and their buffers in
+    // the a-ram
+    localparam int TEST_AUDIO_IN_ADDR = 64;
+    localparam int TEST_AUDIO_IN_BUF = 0;
+
+    // Test 11: the interrupt of the APU rises when a grain is ready, stays
+    // high until AUDIO_IN reads it, and rises again at the next grain
+    task automatic test_irq();
+        localparam time GRAIN_TIME = GRAIN_SAMPLES * I2S_SAMPLE_PERIOD;
+        logic [31:0] status;
+        bit ok;
+        // 1. write the shader and its buffer
+        apu_load_shader(TEST_AUDIO_IN_ADDR, TEST_AUDIO_IN_WORDS);
+        apu_set_param(TEST_AUDIO_IN_BUF_START, TEST_AUDIO_IN_BUF, TEST_AUDIO_IN_BUF + GRAIN_ROWS);
+        apu_set_param(TEST_AUDIO_IN_BUF_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        // 2. start the codec: the first grain raises the interrupt and NEW_GRAIN
+        check("interrupt before the first grain", apu_irq, 1'b0);
+        i2s_on = 1'b1;
+        apu_wait_irq(1, 2 * GRAIN_TIME, ok);
+        check("interrupt at the first grain", ok, 1'b1);
+        apu_read(APU_STATUS, status);
+        check("NEW_GRAIN after the first grain", status & APU_STATUS_NEW_GRAIN, APU_STATUS_NEW_GRAIN);
+        // 3. nobody reads the grain: the interrupt stays high, with no new edge
+        #(GRAIN_TIME + GRAIN_TIME / 2);
+        check("interrupt with the grain not read", apu_irq, 1'b1);
+        check("edges of the interrupt with the grain not read", apu_irq_edges, 1);
+        // 4. AUDIO_IN reads the grain: the interrupt falls, and the next grain
+        //    raises it again
+        run_shader("test_AUDIO_IN", TEST_AUDIO_IN_ADDR);
+        check("interrupt after AUDIO_IN", apu_irq, 1'b0);
+        apu_wait_irq(2, 2 * GRAIN_TIME, ok);
+        check("interrupt at the grain after AUDIO_IN", ok, 1'b1);
+        i2s_on = 1'b0;
+        test_end();
+    endtask
+
+    // ------------------------------------------------------------------
 
     initial begin
         reset_system();
@@ -454,13 +525,14 @@ module APU_tb;
         test_load();
         test_vpu();
         test_start_held();
+        test_irq();
         test_report();
         $finish;
     end
 
     // Stops a testbench that hangs, for example on an AXI access with no answer
     initial begin
-        #1ms;
+        #10ms;
         $fatal(1, "APU_tb: timeout, the simulation did not end");
     end
 
