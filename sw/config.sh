@@ -14,10 +14,10 @@
 # the combination has to be tried: with 2021.2, U-Boot 2019.1 is used because
 # the 2021.2 one changes defconfig and boot command.
 UBOOT_TAG=xilinx-v2019.1
-LINUX_TAG=xilinx-v2021.2
+LINUX_TAG=xilinx-v2025.1
 # Only for Vivado up to 2024.1 (xsct backend): from 2024.2 the device tree
 # comes from SDTGen, which ships with Vitis, and device-tree-xlnx is unused.
-DT_XLNX_TAG=xilinx_v2021.1
+DT_XLNX_TAG=xilinx_v2025.1
 # The board file of the device tree, one of
 # device_tree/data/kernel_dtsi/<version>/BOARD/ in device-tree-xlnx (xsct
 # backend) or in system-device-tree-xlnx (sdt backend, -board_dts of SDTGen).
