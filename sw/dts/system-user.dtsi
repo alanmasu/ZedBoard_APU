@@ -3,3 +3,20 @@
  * included at its end: nodes can be changed through their labels, which
  * are the instance names of the block design.
  */
+
+/*
+ * The APU. The generator makes no node for it: APU_0 is a module reference,
+ * and lopper drops apu_ctrl, the AXI BRAM controller of its registers. The
+ * compatible is the one the generator would give the packaged IP (#55).
+ */
+&amba_pl {
+	apu: apu@40000000 {
+		compatible = "xlnx,APU-0.1";
+		/* apu_ctrl in the Address Editor */
+		reg = <0x40000000 0x2000>;
+		/* IRQ_F2P[0] is SPI 61 (61 - 32 = 29), rising edge as in APU.vhd */
+		interrupt-parent = <&intc>;
+		interrupts = <0 29 1>;
+		clocks = <&clkc 15>;
+	};
+};
