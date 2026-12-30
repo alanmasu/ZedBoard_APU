@@ -2,8 +2,8 @@
  * TestApp: the tests of hw/src/sim/APU_tb.sv on the board, with the same
  * numbers, order and shaders. Press BTN8 to run them.
  *
- * The ARM cannot read the a-ram, so tests 7-9 only check that their shaders
- * start and end; the samples are checked in simulation.
+ * The ARM cannot read the a-ram, so tests 7-9 and 12 only check that their
+ * shaders start and end; the samples are checked in simulation.
  */
 
 #include <stdio.h>
@@ -21,6 +21,7 @@
 #include "test_LOAD.h"
 #include "test_VPU.h"
 #include "test_AUDIO_IN.h"
+#include "test_FFT.h"
 
 /* ------------------------------------------------------------------ */
 /* Common to all the tests                                             */
@@ -369,6 +370,41 @@ static void test_irq(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 12: FFT, shader test_FFT (an FFT, then an inverse FFT, a STOP) */
+/* ------------------------------------------------------------------ */
+
+/* After test_AUDIO_IN in shader_mem, as in APU_tb */
+#define TEST_FFT_ADDR (TEST_AUDIO_IN_ADDR + TEST_AUDIO_IN_LEN)
+
+/* Test 12: the buffers of APU_tb: the grain, its spectrum, the grain back */
+static void test_fft(void)
+{
+    // One complex bin per word: the spectrum is twice the grain
+    const int in = 544;
+    const int freq = in + GRAIN_ROWS;
+    const int freq_words = 2 * GRAIN_WORDS;
+    const int out = freq + freq_words / ARAM_ROW_WORDS;
+    const int period = 32;
+    const int amplitude = 16000;
+
+    // 1. load the grain with test_LOAD
+    apu_load_shader(APU, TEST_LOAD_ADDR, test_LOAD_words, TEST_LOAD_LEN);
+    load_grain(in, GRAIN_ROWS, in, period, amplitude);
+
+    // 2. write the shader and set the parameters, the same for both channels
+    apu_load_shader(APU, TEST_FFT_ADDR, test_FFT_words, TEST_FFT_LEN);
+    apu_set_param(APU, TEST_FFT_IN_START, in, in);
+    apu_set_param(APU, TEST_FFT_FREQ_START, freq, freq);
+    apu_set_param(APU, TEST_FFT_OUT_START, out, out);
+    apu_set_param(APU, TEST_FFT_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    apu_set_param(APU, TEST_FFT_FREQ_LEN, freq_words, freq_words);
+
+    // 3. run it
+    run_shader("test_FFT", TEST_FFT_ADDR);
+    test_end();
+}
+
+/* ------------------------------------------------------------------ */
 
 static void init_start_button(void)
 {
@@ -411,6 +447,7 @@ int main(void)
         test_vpu();
         test_start_held();
         test_irq();
+        test_fft();
         test_report();
     }
     return 0;
