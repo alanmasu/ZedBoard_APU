@@ -146,6 +146,7 @@ architecture Behavioral of fft_unit is
     
     signal bw_count_en_int  : std_logic;
     signal bw_data_in_0_int : std_logic_vector(31 downto 0);
+    signal fwd_wr_data      : std_logic_vector(31 downto 0);
 
 begin
 
@@ -455,7 +456,7 @@ begin
             s_axis_fft_data_tvalid <= fwd_data_valid;
             s_axis_fft_data_tlast  <= fwd_last_reg and fwd_phase;
 
-            bw_data_in_0 <= m_axis_cordic_fwd_tdata;
+            bw_data_in_0 <= fwd_wr_data;
             bw_count_en  <= m_axis_cordic_fwd_tvalid;
             m_axis_fft_data_tready <= s_axis_cordic_fwd_tready;
 
@@ -471,6 +472,14 @@ begin
             bw_count_en  <= bw_count_en_int;
             m_axis_fft_data_tready <= not bw_done;
             
+        end if;
+    end process;
+
+    -- bmu_write raises we one cycle after count_en: delay the CORDIC data to match
+    process(clk)
+    begin
+        if rising_edge(clk) then
+            fwd_wr_data <= m_axis_cordic_fwd_tdata;
         end if;
     end process;
 

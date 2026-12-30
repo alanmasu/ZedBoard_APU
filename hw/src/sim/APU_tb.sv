@@ -550,6 +550,8 @@ module APU_tb;
     int fft_in_last [FFT_RUNS];
     // Outputs of the forward CORDIC, the words to write in the a-ram
     logic [31:0] fft_cordic [FFT_RUNS][$];
+    // Words the unit writes in the a-ram, in the order of the writes
+    logic [31:0] fft_writes [FFT_RUNS][$];
 
     always @(negedge apu_clk) begin
         if (`APU_FFT.en && !fft_en_d && fft_run < FFT_RUNS - 1) begin
@@ -560,6 +562,7 @@ module APU_tb;
             fft_in[fft_run].delete();
             fft_in_last[fft_run] = -1;
             fft_cordic[fft_run].delete();
+            fft_writes[fft_run].delete();
         end
         fft_en_d = `APU_FFT.en;
         if (fft_run >= 0) begin
@@ -574,6 +577,18 @@ module APU_tb;
             end
             if (`APU_FFT.m_axis_cordic_fwd_tvalid) begin
                 fft_cordic[fft_run].push_back(`APU_FFT.m_axis_cordic_fwd_tdata);
+            end
+            if (`APU_FFT.bram0_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram0_port0_data_in);
+            end
+            if (`APU_FFT.bram1_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram1_port0_data_in);
+            end
+            if (`APU_FFT.bram2_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram2_port0_data_in);
+            end
+            if (`APU_FFT.bram3_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram3_port0_data_in);
             end
         end
     end
@@ -666,17 +681,17 @@ module APU_tb;
         end
         subtest_end();
 
-        // 7. Test 12-4: the write of the spectrum. Word k of FREQ is output k
-        //    of the CORDIC, in the last FFT (the right one, which wrote FREQ
-        //    again)
-        check("m_axis_cordic_fwd_tdata[2] count", fft_cordic[2].size(), FREQ_WORDS);
+        // 7. Test 12-4: the write of the spectrum. In the left FFT, write k
+        //    holds output k of the CORDIC. Not FREQ in the a-ram: the right
+        //    FFT writes it again, after the read of the left one.
+        check("bram0-3_port0_we[0] count", fft_writes[0].size(), FREQ_WORDS);
         first = -1;
-        for (int k = 0; k < FREQ_WORDS && k < fft_cordic[2].size(); k++) begin
-            if (first < 0 && aram_word(k % APU_ARAM_ROW_WORDS, FREQ + k / APU_ARAM_ROW_WORDS) !== fft_cordic[2][k]) begin
+        for (int k = 0; k < fft_writes[0].size() && k < fft_cordic[0].size(); k++) begin
+            if (first < 0 && fft_writes[0][k] !== fft_cordic[0][k]) begin
                 first = k;
             end
         end
-        check("first FREQ word != m_axis_cordic_fwd_tdata[2]", first, -1);
+        check("first bram0-3_port0_data_in[0] != m_axis_cordic_fwd_tdata[0]", first, -1);
         subtest_end();
 
         // 8. Test 12-5: the read of the grain. Sample n accepted by xfft in
