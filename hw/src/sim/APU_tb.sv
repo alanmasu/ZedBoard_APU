@@ -5,7 +5,8 @@
 // sim_APU_tb, with hw/src/sim/common and out/shaders/tests in its include
 // directories.
 //
-// Each test prints "Test #N: OK" or "Test #N: FAILED", and the testbench
+// Each test prints "Test #N: OK" or "Test #N: FAILED" (Test #N-K for the
+// subtests of test N), and the testbench
 // "TEST PASSED" at the end when every test passed.
 
 module APU_tb;
@@ -532,6 +533,66 @@ module APU_tb;
         return -1;
     endfunction
 
+    // What the FFT unit does in each transform of test_FFT, recorded at the
+    // falling edge of clk, when its signals are stable. One entry per
+    // transform: 0 FFT left, 1 IFFT left, 2 FFT right, 3 IFFT right, the
+    // index in [] in the names of the checks.
+    `define APU_FFT `APU_CORE.fft
+    localparam int FFT_RUNS = 4;
+    int fft_run = -1;
+    logic fft_en_d = 1'b0;
+    // Config word accepted by xfft, and the lengths of the a-ram accesses
+    logic [15:0] fft_config [FFT_RUNS];
+    logic [15:0] fft_olr [FFT_RUNS];
+    logic [15:0] fft_olw [FFT_RUNS];
+    // Samples accepted by xfft, and the index of the one with tlast (-1: none)
+    logic [31:0] fft_in [FFT_RUNS][$];
+    int fft_in_last [FFT_RUNS];
+    // Outputs of the forward CORDIC, the words to write in the a-ram
+    logic [31:0] fft_cordic [FFT_RUNS][$];
+    // Words the unit writes in the a-ram, in the order of the writes
+    logic [31:0] fft_writes [FFT_RUNS][$];
+
+    always @(negedge apu_clk) begin
+        if (`APU_FFT.en && !fft_en_d && fft_run < FFT_RUNS - 1) begin
+            fft_run++;
+            fft_olr[fft_run] = `APU_FFT.olr;
+            fft_olw[fft_run] = `APU_FFT.olw;
+            fft_config[fft_run] = 'x;
+            fft_in[fft_run].delete();
+            fft_in_last[fft_run] = -1;
+            fft_cordic[fft_run].delete();
+            fft_writes[fft_run].delete();
+        end
+        fft_en_d = `APU_FFT.en;
+        if (fft_run >= 0) begin
+            if (`APU_FFT.m_axis_fft_config_tvalid && `APU_FFT.m_axis_fft_config_tready) begin
+                fft_config[fft_run] = `APU_FFT.m_axis_fft_config_tdata;
+            end
+            if (`APU_FFT.s_axis_fft_data_tvalid && `APU_FFT.s_axis_fft_data_tready) begin
+                if (`APU_FFT.s_axis_fft_data_tlast && fft_in_last[fft_run] < 0) begin
+                    fft_in_last[fft_run] = fft_in[fft_run].size();
+                end
+                fft_in[fft_run].push_back(`APU_FFT.s_axis_fft_data_tdata);
+            end
+            if (`APU_FFT.m_axis_cordic_fwd_tvalid) begin
+                fft_cordic[fft_run].push_back(`APU_FFT.m_axis_cordic_fwd_tdata);
+            end
+            if (`APU_FFT.bram0_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram0_port0_data_in);
+            end
+            if (`APU_FFT.bram1_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram1_port0_data_in);
+            end
+            if (`APU_FFT.bram2_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram2_port0_data_in);
+            end
+            if (`APU_FFT.bram3_port0_we) begin
+                fft_writes[fft_run].push_back(`APU_FFT.bram3_port0_data_in);
+            end
+        end
+    end
+
     // Test 12: the FFT of a sine grain has its peak at the bin of the sine,
     // and the inverse FFT gives the sine back. Reuses test_LOAD and
     // load_grain of tests 7-8 to load the input.
@@ -554,6 +615,7 @@ module APU_tb;
         real norm_in;
         real norm_out;
         int correlation;
+        int first;
 
         // 1. load the grain with test_LOAD
         apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
@@ -571,8 +633,9 @@ module APU_tb;
         // 3. run it
         run_shader("test_FFT", TEST_FFT_ADDR);
 
-        // 4. the spectrum: no X, and the largest magnitude (bits 15:0 of a
-        //    word, the phase is in bits 31:16) on BIN, in the first half
+        // 4. Test 12-1, end to end. The spectrum: no X, and the largest
+        //    magnitude (bits 15:0 of a word, the phase is in bits 31:16) on
+        //    BIN, in the first half
         check("first word with X in the spectrum", first_unknown_word(FREQ, FREQ_WORDS), -1);
         peak_bin = -1;
         peak_magnitude = 0;
@@ -585,7 +648,7 @@ module APU_tb;
         end
         check("bin with the largest magnitude", peak_bin, BIN);
 
-        // 5. the grain back: no X, and the same shape as the input. The FFT
+        //    The grain back: no X, and the same shape as the input. The FFT
         //    scales its output, so the shape is compared with a correlation
         //    instead of sample by sample.
         check("first word with X in the grain back", first_unknown_word(OUT, GRAIN_WORDS), -1);
@@ -600,7 +663,54 @@ module APU_tb;
         end
         correlation = (norm_out == 0) ? 0 : $rtoi(1000.0 * dot / ($sqrt(norm_in) * $sqrt(norm_out)));
         check($sformatf("correlation x1000 with the input (%0d) at least 900", correlation), correlation >= 900, 1'b1);
-        test_end();
+        subtest_end();
+
+        // 5. Test 12-2: the config word of xfft, NFFT = 8 (256 points) in
+        //    bits 4:0 and FWD_INV in bit 8, 1 for the FFT
+        check("fft.en rising edges", fft_run + 1, FFT_RUNS);
+        for (int r = 0; r < FFT_RUNS; r++) begin
+            check($sformatf("m_axis_fft_config_tdata[%0d]", r), fft_config[r], (r % 2 == 0) ? 16'h0108 : 16'h0008);
+        end
+        subtest_end();
+
+        // 6. Test 12-3: the lengths of the a-ram accesses. A word holds two
+        //    real samples or one complex bin: the complex side is twice as long
+        for (int r = 0; r < FFT_RUNS; r++) begin
+            check($sformatf("olr[%0d]", r), fft_olr[r], (r % 2 == 0) ? GRAIN_WORDS : FREQ_WORDS);
+            check($sformatf("olw[%0d]", r), fft_olw[r], (r % 2 == 0) ? FREQ_WORDS : GRAIN_WORDS);
+        end
+        subtest_end();
+
+        // 7. Test 12-4: the write of the spectrum. In the left FFT, write k
+        //    holds output k of the CORDIC. Not FREQ in the a-ram: the right
+        //    FFT writes it again, after the read of the left one.
+        check("bram0-3_port0_we[0] count", fft_writes[0].size(), FREQ_WORDS);
+        first = -1;
+        for (int k = 0; k < fft_writes[0].size() && k < fft_cordic[0].size(); k++) begin
+            if (first < 0 && fft_writes[0][k] !== fft_cordic[0][k]) begin
+                first = k;
+            end
+        end
+        check("first bram0-3_port0_data_in[0] != m_axis_cordic_fwd_tdata[0]", first, -1);
+        subtest_end();
+
+        // 8. Test 12-5: the read of the grain. Sample n accepted by xfft in
+        //    the left FFT is sample n of the sine (real part in bits 15:0)
+        first = -1;
+        for (int n = 0; n < GRAIN_SAMPLES && n < fft_in[0].size(); n++) begin
+            if (first < 0 && fft_in[0][n][15:0] !== sine(n, PERIOD, AMPLITUDE)) begin
+                first = n;
+            end
+        end
+        check("first s_axis_fft_data_tdata[0] != sine", first, -1);
+        subtest_end();
+
+        // 9. Test 12-6: the frame of the left FFT, GRAIN_SAMPLES samples
+        //    into xfft, tlast on the last one
+        check("s_axis_fft_data_tdata[0] count", fft_in[0].size(), GRAIN_SAMPLES);
+        check("s_axis_fft_data_tlast[0] index", fft_in_last[0], GRAIN_SAMPLES - 1);
+        subtest_end();
+        subtests_end();
     endtask
 
     // ------------------------------------------------------------------

@@ -84,7 +84,10 @@ end bmu_read;
 architecture Behavioral of bmu_read is
 
     signal lane_sel   : std_logic_vector(1 downto 0);
-    signal lane_sel_d : std_logic_vector(1 downto 0) := (others => '0'); -- data_out lags addr/en by 1 cycle (sync BRAM read latency)
+    -- lane_sel is the lane of count_en; en reaches the BRAM one cycle later and
+    -- its data one more cycle later, so data_out follows lane_sel by 2 cycles
+    signal lane_sel_d1 : std_logic_vector(1 downto 0) := (others => '0');
+    signal lane_sel_d  : std_logic_vector(1 downto 0) := (others => '0');
 
 begin
 
@@ -128,7 +131,8 @@ begin
     process(clk)
     begin
         if rising_edge(clk) then
-            lane_sel_d <= lane_sel;
+            lane_sel_d1 <= lane_sel;
+            lane_sel_d  <= lane_sel_d1;
         end if;
     end process;
 

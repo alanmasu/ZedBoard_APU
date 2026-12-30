@@ -113,6 +113,12 @@ architecture Behavioral of fft_unit is
     signal br_data_valid : std_logic;
     signal br_data_last  : std_logic;
     signal read_cnt      : unsigned(ARAM_ADDR_SIZE-1 downto 0);
+    -- br_count_en one cycle later: the BRAM gets en then; its data comes one cycle after
+    signal br_count_en_d : std_logic;
+    signal br_last_d     : std_logic;
+    -- br_done is a one-cycle pulse: kept here until the next transform
+    signal read_done     : std_logic;
+    signal reading       : std_logic;
     signal block_size    : unsigned(ARAM_ADDR_SIZE-1 downto 0);
 
     -- intermediate BRAM signals
@@ -146,6 +152,7 @@ architecture Behavioral of fft_unit is
     
     signal bw_count_en_int  : std_logic;
     signal bw_data_in_0_int : std_logic_vector(31 downto 0);
+    signal fwd_wr_data      : std_logic_vector(31 downto 0);
 
 begin
 
@@ -338,21 +345,30 @@ begin
     begin
         if rising_edge(clk) then
             if rst = '0' or state = IDLE then
+                br_count_en_d <= '0';
+                br_last_d     <= '0';
                 br_data_valid <= '0';
                 br_data_last  <= '0';
                 read_cnt      <= (others => '0');
+                read_done     <= '0';
             else
-                br_data_valid <= br_count_en;
-                
+                br_count_en_d <= br_count_en;
+                br_data_valid <= br_count_en_d;
+                br_data_last  <= br_last_d;
+
                 if br_count_en = '1' then
                     read_cnt <= read_cnt + 1;
-                    if read_cnt = block_size - 2 then
-                        br_data_last <= '1';
+                    if read_cnt = block_size - 1 then
+                        br_last_d <= '1';
                     else
-                        br_data_last <= '0';
+                        br_last_d <= '0';
                     end if;
                 else
-                    br_data_last <= '0';
+                    br_last_d <= '0';
+                end if;
+
+                if br_done = '1' then
+                    read_done <= '1';
                 end if;
             end if;
         end if;
@@ -404,10 +420,11 @@ begin
 
             when CONFIG_FFT =>
                 m_axis_fft_config_tvalid <= '1';
+                -- xfft config: NFFT (log2 of the length) in bits 4:0, FWD_INV in bit 8
                 if reg_size = '0' then
-                    m_axis_fft_config_tdata <= "000" & "01000" & "0000000" & xilinx_fft_fwd_inv;
+                    m_axis_fft_config_tdata <= "0000000" & xilinx_fft_fwd_inv & "000" & "01000";
                 else
-                    m_axis_fft_config_tdata <= "000" & "01001" & "0000000" & xilinx_fft_fwd_inv;
+                    m_axis_fft_config_tdata <= "0000000" & xilinx_fft_fwd_inv & "000" & "01001";
                 end if;
 
                 if m_axis_fft_config_tready = '1' then
@@ -438,11 +455,14 @@ begin
         end case;
     end process;
 
+    reading <= '1' when state = PROCESSING and br_done = '0' and read_done = '0' else '0';
+
     process(all)
     begin
         if reg_fwd_inv = '0' then
             -- FORWARD MODE: ARAM -> FFT -> CORDIC FWD -> ARAM
-            br_count_en <= not br_done and not br_read_pending and 
+            -- read only in PROCESSING: before it, bmu_read has no start yet
+            br_count_en <= reading and not br_read_pending and 
                        (not fwd_data_valid or (fwd_phase and s_axis_fft_data_tready));
             
             if fwd_phase = '0' then
@@ -454,13 +474,13 @@ begin
             s_axis_fft_data_tvalid <= fwd_data_valid;
             s_axis_fft_data_tlast  <= fwd_last_reg and fwd_phase;
 
-            bw_data_in_0 <= m_axis_cordic_fwd_tdata;
+            bw_data_in_0 <= fwd_wr_data;
             bw_count_en  <= m_axis_cordic_fwd_tvalid;
             m_axis_fft_data_tready <= s_axis_cordic_fwd_tready;
 
         else
             -- INVERSE MODE: ARAM -> CORDIC INV -> FFT -> ARAM
-            br_count_en <= s_axis_cordic_inv_tready_cart and not br_done;
+            br_count_en <= reading and s_axis_cordic_inv_tready_cart;
 
             s_axis_fft_data_tdata  <= m_axis_cordic_inv_tdata;
             s_axis_fft_data_tvalid <= m_axis_cordic_inv_tvalid;
@@ -470,6 +490,14 @@ begin
             bw_count_en  <= bw_count_en_int;
             m_axis_fft_data_tready <= not bw_done;
             
+        end if;
+    end process;
+
+    -- bmu_write raises we one cycle after count_en: delay the CORDIC data to match
+    process(clk)
+    begin
+        if rising_edge(clk) then
+            fwd_wr_data <= m_axis_cordic_fwd_tdata;
         end if;
     end process;
 
