@@ -20,17 +20,22 @@
       </db_ref>
    </db_ref_list>
    <zoom_setting>
-      <ZoomStartTime time="39,003.472 ns"></ZoomStartTime>
-      <ZoomEndTime time="39,554.592 ns"></ZoomEndTime>
-      <Cursor1Time time="43,423.472 ns"></Cursor1Time>
+      <ZoomStartTime time="341,423.800 ns"></ZoomStartTime>
+      <ZoomEndTime time="341,488.301 ns"></ZoomEndTime>
+      <Cursor1Time time="341,452.500 ns"></Cursor1Time>
    </zoom_setting>
    <column_width_setting>
-      <NameColumnWidth column_width="289"></NameColumnWidth>
-      <ValueColumnWidth column_width="67"></ValueColumnWidth>
+      <NameColumnWidth column_width="286"></NameColumnWidth>
+      <ValueColumnWidth column_width="66"></ValueColumnWidth>
    </column_width_setting>
-   <WVObjectSize size="8" />
+   <WVObjectSize size="9" />
    <wave_markers>
-      <marker label="" time="9486000" />
+      <marker label="" time="341505000" />
+      <marker label="" time="341495000" />
+      <marker label="" time="333975000" />
+      <marker label="" time="333985000" />
+      <marker label="" time="333995000" />
+      <marker label="" time="334085000" />
    </wave_markers>
    <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/clk">
       <obj_property name="ElementShortName">clk</obj_property>
@@ -255,7 +260,6 @@
    <wvobject type="group" fp_name="group407">
       <obj_property name="label">a-ram</obj_property>
       <obj_property name="DisplayName">label</obj_property>
-      <obj_property name="isExpanded"></obj_property>
       <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/clk">
          <obj_property name="ElementShortName">clk</obj_property>
          <obj_property name="ObjectShortName">clk</obj_property>
@@ -664,6 +668,52 @@
          <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/br_data_last">
             <obj_property name="ElementShortName">br_data_last</obj_property>
             <obj_property name="ObjectShortName">br_data_last</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/br/lane_sel">
+            <obj_property name="ElementShortName">lane_sel[1:0]</obj_property>
+            <obj_property name="ObjectShortName">lane_sel[1:0]</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/br/lane_sel_d">
+            <obj_property name="ElementShortName">lane_sel_d[1:0]</obj_property>
+            <obj_property name="ObjectShortName">lane_sel_d[1:0]</obj_property>
+            <obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram0_port0_en">
+            <obj_property name="ElementShortName">bram0_port0_en</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_en</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram0_port0_data_out">
+            <obj_property name="ElementShortName">bram0_port0_data_out[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram0_port0_data_out[31:0]</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram1_port0_en">
+            <obj_property name="ElementShortName">bram1_port0_en</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_en</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram1_port0_data_out">
+            <obj_property name="ElementShortName">bram1_port0_data_out[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram1_port0_data_out[31:0]</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram2_port0_en">
+            <obj_property name="ElementShortName">bram2_port0_en</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_en</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram2_port0_data_out">
+            <obj_property name="ElementShortName">bram2_port0_data_out[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram2_port0_data_out[31:0]</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
+         </wvobject>
+         <wvobject type="logic" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram3_port0_en">
+            <obj_property name="ElementShortName">bram3_port0_en</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_en</obj_property>
+         </wvobject>
+         <wvobject type="array" fp_name="/APU_tb/dut/system_i/APU_0/U0/fft/bram3_port0_data_out">
+            <obj_property name="ElementShortName">bram3_port0_data_out[31:0]</obj_property>
+            <obj_property name="ObjectShortName">bram3_port0_data_out[31:0]</obj_property>
+            <obj_property name="Radix">HEXRADIX</obj_property>
          </wvobject>
       </wvobject>
       <wvobject type="group" fp_name="group503">
