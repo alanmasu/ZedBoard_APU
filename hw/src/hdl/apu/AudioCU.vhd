@@ -365,12 +365,12 @@ begin
                         fft_blw <= buf3(ARAM_ADDR_SIZE*2-1 downto ARAM_ADDR_SIZE*1);
                         fft_osw <= buf3(ARAM_ADDR_SIZE*3-1 downto ARAM_ADDR_SIZE*2);
 
-                        -- FFT input is real and output is complex, so the size is double (opposite for IFFT)
-                        if op = APU_OP_FFT then
+                        -- One word holds 2 real samples or 1 complex bin: the complex side is twice as long
+                        if instr(123) = '0' then
                             fft_olr <= op_len;
-                            fft_olw <= op_len(ARAM_ADDR_SIZE-1 downto 1) & "0";
+                            fft_olw <= op_len(ARAM_ADDR_SIZE-2 downto 0) & "0";
                         else
-                            fft_olr <= op_len(ARAM_ADDR_SIZE-1 downto 1) & "0";
+                            fft_olr <= op_len(ARAM_ADDR_SIZE-2 downto 0) & "0";
                             fft_olw <= op_len;
                         end if;
 

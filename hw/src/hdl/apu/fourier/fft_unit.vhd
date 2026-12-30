@@ -404,10 +404,11 @@ begin
 
             when CONFIG_FFT =>
                 m_axis_fft_config_tvalid <= '1';
+                -- xfft config: NFFT (log2 of the length) in bits 4:0, FWD_INV in bit 8
                 if reg_size = '0' then
-                    m_axis_fft_config_tdata <= "000" & "01000" & "0000000" & xilinx_fft_fwd_inv;
+                    m_axis_fft_config_tdata <= "0000000" & xilinx_fft_fwd_inv & "000" & "01000";
                 else
-                    m_axis_fft_config_tdata <= "000" & "01001" & "0000000" & xilinx_fft_fwd_inv;
+                    m_axis_fft_config_tdata <= "0000000" & xilinx_fft_fwd_inv & "000" & "01001";
                 end if;
 
                 if m_axis_fft_config_tready = '1' then
