@@ -536,9 +536,12 @@ module APU_tb;
     // What the FFT unit does in each transform of test_FFT, recorded at the
     // falling edge of clk, when its signals are stable. One entry per
     // transform: 0 FFT left, 1 IFFT left, 2 FFT right, 3 IFFT right, the
-    // index in [] in the names of the checks.
+    // index in [] in the names of the checks. Every run of a shader with an
+    // FFT and an IFFT adds four entries: 4-7 for the second run of test 12,
+    // then 8-15 for the two runs of test 13.
     `define APU_FFT `APU_CORE.fft
-    localparam int FFT_RUNS = 4;
+    localparam int FFT_RUNS_PER_SHADER = 4;
+    localparam int FFT_RUNS = 4 * FFT_RUNS_PER_SHADER;
     int fft_run = -1;
     logic fft_en_d = 1'b0;
     // Config word accepted by xfft, and the lengths of the a-ram accesses
@@ -552,6 +555,8 @@ module APU_tb;
     logic [31:0] fft_cordic [FFT_RUNS][$];
     // Words the unit writes in the a-ram, in the order of the writes
     logic [31:0] fft_writes [FFT_RUNS][$];
+    // Block exponent of xfft (m_axis_data_tuser), taken on its last output
+    logic [7:0] fft_exp [FFT_RUNS];
 
     always @(negedge apu_clk) begin
         if (`APU_FFT.en && !fft_en_d && fft_run < FFT_RUNS - 1) begin
@@ -563,6 +568,7 @@ module APU_tb;
             fft_in_last[fft_run] = -1;
             fft_cordic[fft_run].delete();
             fft_writes[fft_run].delete();
+            fft_exp[fft_run] = 'x;
         end
         fft_en_d = `APU_FFT.en;
         if (fft_run >= 0) begin
@@ -574,6 +580,9 @@ module APU_tb;
                     fft_in_last[fft_run] = fft_in[fft_run].size();
                 end
                 fft_in[fft_run].push_back(`APU_FFT.s_axis_fft_data_tdata);
+            end
+            if (`APU_FFT.m_axis_fft_data_tvalid && `APU_FFT.m_axis_fft_data_tready && `APU_FFT.m_axis_fft_data_tlast) begin
+                fft_exp[fft_run] = `APU_FFT.m_axis_fft_data_tuser;
             end
             if (`APU_FFT.m_axis_cordic_fwd_tvalid) begin
                 fft_cordic[fft_run].push_back(`APU_FFT.m_axis_cordic_fwd_tdata);
@@ -593,6 +602,42 @@ module APU_tb;
         end
     end
 
+    // Sample n of the grain at the row out, 0 if it is X
+    function automatic int out_sample(input int out, input int n);
+        logic [15:0] s;
+        s = aram_sample(out * APU_ARAM_ROW_SAMPLES + n);
+        return $isunknown(s) ? 0 : $signed(s);
+    endfunction
+
+    // Correlation x1000 between the grain at the row out and the sine of
+    // load_grain: 1000 for the same shape, whatever the scale
+    function automatic int grain_correlation(input int out, input int period, input int amplitude);
+        real dot = 0;
+        real norm_in = 0;
+        real norm_out = 0;
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            dot += real'(out_sample(out, n)) * $signed(sine(n, period, amplitude));
+            norm_in += real'($signed(sine(n, period, amplitude))) ** 2;
+            norm_out += real'(out_sample(out, n)) ** 2;
+        end
+        if (norm_out == 0) begin
+            return 0;
+        end
+        return $rtoi(1000.0 * dot / ($sqrt(norm_in) * $sqrt(norm_out)));
+    endfunction
+
+    // Gain from the sine of load_grain to the grain at the row out: the ratio
+    // of their RMS values
+    function automatic real grain_gain(input int out, input int period, input int amplitude);
+        real norm_in = 0;
+        real norm_out = 0;
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            norm_in += real'($signed(sine(n, period, amplitude))) ** 2;
+            norm_out += real'(out_sample(out, n)) ** 2;
+        end
+        return $sqrt(norm_out / norm_in);
+    endfunction
+
     // Test 12: the FFT of a sine grain has its peak at the bin of the sine,
     // and the inverse FFT gives the sine back. Reuses test_LOAD and
     // load_grain of tests 7-8 to load the input.
@@ -607,14 +652,15 @@ module APU_tb;
         localparam int PERIOD = 32;
         localparam int BIN = GRAIN_SAMPLES / PERIOD;
         localparam int AMPLITUDE = 16000;
+        // A smaller sine for Test 12-8
+        localparam int SMALL_AMPLITUDE = 2000;
         logic [31:0] word;
         int peak_bin;
         int peak_magnitude;
-        int out;
-        real dot;
-        real norm_in;
-        real norm_out;
         int correlation;
+        real gain;
+        real small_gain;
+        int gain_ratio;
         int first;
 
         // 1. load the grain with test_LOAD
@@ -652,30 +698,22 @@ module APU_tb;
         //    scales its output, so the shape is compared with a correlation
         //    instead of sample by sample.
         check("first word with X in the grain back", first_unknown_word(OUT, GRAIN_WORDS), -1);
-        dot = 0;
-        norm_in = 0;
-        norm_out = 0;
-        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
-            out = $isunknown(aram_sample(OUT * APU_ARAM_ROW_SAMPLES + n)) ? 0 : $signed(aram_sample(OUT * APU_ARAM_ROW_SAMPLES + n));
-            dot += real'(out) * $signed(sine(n, PERIOD, AMPLITUDE));
-            norm_in += real'($signed(sine(n, PERIOD, AMPLITUDE))) ** 2;
-            norm_out += real'(out) ** 2;
-        end
-        correlation = (norm_out == 0) ? 0 : $rtoi(1000.0 * dot / ($sqrt(norm_in) * $sqrt(norm_out)));
+        correlation = grain_correlation(OUT, PERIOD, AMPLITUDE);
+        gain = grain_gain(OUT, PERIOD, AMPLITUDE);
         check($sformatf("correlation x1000 with the input (%0d) at least 900", correlation), correlation >= 900, 1'b1);
         subtest_end();
 
         // 5. Test 12-2: the config word of xfft, NFFT = 8 (256 points) in
         //    bits 4:0 and FWD_INV in bit 8, 1 for the FFT
-        check("fft.en rising edges", fft_run + 1, FFT_RUNS);
-        for (int r = 0; r < FFT_RUNS; r++) begin
+        check("fft.en rising edges", fft_run + 1, FFT_RUNS_PER_SHADER);
+        for (int r = 0; r < FFT_RUNS_PER_SHADER; r++) begin
             check($sformatf("m_axis_fft_config_tdata[%0d]", r), fft_config[r], (r % 2 == 0) ? 16'h0108 : 16'h0008);
         end
         subtest_end();
 
         // 6. Test 12-3: the lengths of the a-ram accesses. A word holds two
         //    real samples or one complex bin: the complex side is twice as long
-        for (int r = 0; r < FFT_RUNS; r++) begin
+        for (int r = 0; r < FFT_RUNS_PER_SHADER; r++) begin
             check($sformatf("olr[%0d]", r), fft_olr[r], (r % 2 == 0) ? GRAIN_WORDS : FREQ_WORDS);
             check($sformatf("olw[%0d]", r), fft_olw[r], (r % 2 == 0) ? FREQ_WORDS : GRAIN_WORDS);
         end
@@ -710,6 +748,123 @@ module APU_tb;
         check("s_axis_fft_data_tdata[0] count", fft_in[0].size(), GRAIN_SAMPLES);
         check("s_axis_fft_data_tlast[0] index", fft_in_last[0], GRAIN_SAMPLES - 1);
         subtest_end();
+
+        // 10. Test 12-7: the frame of the left IFFT, one bin a word, so
+        //     FREQ_WORDS samples into xfft, tlast on the last one
+        check("s_axis_fft_data_tdata[1] count", fft_in[1].size(), FREQ_WORDS);
+        check("s_axis_fft_data_tlast[1] index", fft_in_last[1], FREQ_WORDS - 1);
+        subtest_end();
+
+        // 11. Test 12-8: the gain of FFT and IFFT does not depend on the
+        //     signal. Same shader on a smaller sine: the two gains must be
+        //     the same within 5%. xfft scales each block by its own
+        //     exponent, which the IFFT has to undo.
+        //     load_grain uses the same param positions as test_FFT: set
+        //     them again after it.
+        load_grain(IN, GRAIN_ROWS, IN, PERIOD, SMALL_AMPLITUDE);
+        apu_set_param(TEST_FFT_IN_START, IN, IN);
+        apu_set_param(TEST_FFT_FREQ_START, FREQ, FREQ);
+        apu_set_param(TEST_FFT_OUT_START, OUT, OUT);
+        apu_set_param(TEST_FFT_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        apu_set_param(TEST_FFT_FREQ_LEN, FREQ_WORDS, FREQ_WORDS);
+        run_shader("test_FFT", TEST_FFT_ADDR);
+        small_gain = grain_gain(OUT, PERIOD, SMALL_AMPLITUDE);
+        gain_ratio = (gain == 0) ? 0 : $rtoi(1000.0 * small_gain / gain);
+        check($sformatf("gain x1000 at amplitude %0d over amplitude %0d (%0d), block exponents %0d and %0d, in range 950-1050",
+                        SMALL_AMPLITUDE, AMPLITUDE, gain_ratio, fft_exp[0], fft_exp[FFT_RUNS_PER_SHADER]),
+              gain_ratio >= 950 && gain_ratio <= 1050, 1'b1);
+        subtest_end();
+        subtests_end();
+    endtask
+
+    `include "test_FILTER.svh"
+
+    // After test_FFT in shader_mem
+    localparam int TEST_FILTER_ADDR = TEST_FFT_ADDR + TEST_FFT_LEN;
+
+    // Loads GRAIN_WORDS copies of word into the a-ram with test_LOAD, like
+    // load_grain with a constant instead of a sine
+    task automatic load_words(input int buf_start, input int buf_rows, input int op_start, input logic [31:0] word);
+        for (int k = 0; k < GRAIN_WORDS; k++) begin
+            apu_write(APU_PARAM_LEFT + k, word);
+        end
+        apu_set_param(TEST_LOAD_BUF_START, buf_start, buf_start);
+        apu_set_param(TEST_LOAD_BUF_LEN, buf_rows * APU_ARAM_ROW_WORDS, buf_rows * APU_ARAM_ROW_WORDS);
+        apu_set_param(TEST_LOAD_OP_START, op_start, op_start);
+        apu_set_param(TEST_LOAD_OP_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        run_shader("test_LOAD", TEST_LOAD_ADDR);
+    endtask
+
+    // Test 13: a filter in the frequency domain, FFT, MULC_VECTOR of the
+    // spectrum with one coefficient a bin, IFFT. MULC_VECTOR adds the low
+    // halves of the words and multiplies the high ones, so a coefficient has
+    // its gain (Q8.8) in bits 31:16 and its phase in bits 15:0. Reuses
+    // test_LOAD, load_grain and load_words to load the inputs.
+    task automatic test_filter();
+        // The buffers, after those of test 12: the grain, its spectrum, the
+        // coefficients, the filtered spectrum, the grain back
+        localparam int FREQ_WORDS = 2 * GRAIN_WORDS;
+        localparam int FREQ_ROWS = FREQ_WORDS / APU_ARAM_ROW_WORDS;
+        localparam int IN = 672;
+        localparam int FREQ = IN + GRAIN_ROWS;
+        localparam int COEF = FREQ + FREQ_ROWS;
+        localparam int FILT = COEF + FREQ_ROWS;
+        localparam int OUT = FILT + FREQ_ROWS;
+        localparam int PERIOD = 32;
+        localparam int AMPLITUDE = 16000;
+        // Gain 0, and gain 1.0 with phase 0
+        localparam logic [31:0] COEF_ZERO = 32'h0000_0000;
+        localparam logic [31:0] COEF_ONE = 32'h0100_0000;
+        int first;
+        int correlation;
+
+        // 1. load the grain and the coefficients with test_LOAD, which
+        //    loads half of the coefficients at a time
+        apu_load_shader(TEST_LOAD_ADDR, TEST_LOAD_WORDS);
+        load_grain(IN, GRAIN_ROWS, IN, PERIOD, AMPLITUDE);
+        load_words(COEF, FREQ_ROWS, COEF, COEF_ZERO);
+        load_words(COEF, FREQ_ROWS, COEF + GRAIN_ROWS, COEF_ZERO);
+
+        // 2. write the shader and set the parameters, the same for both
+        //    channels, after the loads, which use the same param positions
+        apu_load_shader(TEST_FILTER_ADDR, TEST_FILTER_WORDS);
+        apu_set_param(TEST_FILTER_IN_START, IN, IN);
+        apu_set_param(TEST_FILTER_FREQ_START, FREQ, FREQ);
+        apu_set_param(TEST_FILTER_COEF_START, COEF, COEF);
+        apu_set_param(TEST_FILTER_FILT_START, FILT, FILT);
+        apu_set_param(TEST_FILTER_OUT_START, OUT, OUT);
+        apu_set_param(TEST_FILTER_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        apu_set_param(TEST_FILTER_FREQ_LEN, FREQ_WORDS, FREQ_WORDS);
+
+        // 3. Test 13-1: with gain 0 the grain back is silence, every sample 0
+        run_shader("test_FILTER", TEST_FILTER_ADDR);
+        check("first word with X in the grain back", first_unknown_word(OUT, GRAIN_WORDS), -1);
+        first = -1;
+        for (int n = 0; n < GRAIN_SAMPLES; n++) begin
+            if (first < 0 && out_sample(OUT, n) != 0) begin
+                first = n;
+            end
+        end
+        check("first sample not 0 in the grain back", first, -1);
+        subtest_end();
+
+        // 4. Test 13-2: with gain 1.0 the grain back has the shape of the
+        //    input. The loads change the param positions of test_FILTER:
+        //    set them again.
+        load_words(COEF, FREQ_ROWS, COEF, COEF_ONE);
+        load_words(COEF, FREQ_ROWS, COEF + GRAIN_ROWS, COEF_ONE);
+        apu_set_param(TEST_FILTER_IN_START, IN, IN);
+        apu_set_param(TEST_FILTER_FREQ_START, FREQ, FREQ);
+        apu_set_param(TEST_FILTER_COEF_START, COEF, COEF);
+        apu_set_param(TEST_FILTER_FILT_START, FILT, FILT);
+        apu_set_param(TEST_FILTER_OUT_START, OUT, OUT);
+        apu_set_param(TEST_FILTER_GRAIN_LEN, GRAIN_WORDS, GRAIN_WORDS);
+        apu_set_param(TEST_FILTER_FREQ_LEN, FREQ_WORDS, FREQ_WORDS);
+        run_shader("test_FILTER", TEST_FILTER_ADDR);
+        check("first word with X in the grain back", first_unknown_word(OUT, GRAIN_WORDS), -1);
+        correlation = grain_correlation(OUT, PERIOD, AMPLITUDE);
+        check($sformatf("correlation x1000 with the input (%0d) at least 900", correlation), correlation >= 900, 1'b1);
+        subtest_end();
         subtests_end();
     endtask
 
@@ -732,6 +887,7 @@ module APU_tb;
         test_start_held();
         test_irq();
         test_fft();
+        test_filter();
         test_report();
         $finish;
     end
