@@ -158,7 +158,11 @@ begin
 
     xilinx_fft_fwd_inv <= '1' when reg_fwd_inv = '0' else '0';
     --block_size <= to_unsigned(256, ARAM_ADDR_SIZE) when reg_size = '0' else to_unsigned(512, ARAM_ADDR_SIZE);
-    block_size <= to_unsigned(128, ARAM_ADDR_SIZE) when reg_size = '0' else to_unsigned(256, ARAM_ADDR_SIZE);
+    -- Words read for one block, the last one gets tlast: in the forward FFT a
+    -- word holds two real samples, in the inverse one complex bin
+    block_size <= to_unsigned(128, ARAM_ADDR_SIZE) when reg_size = '0' and reg_fwd_inv = '0' else
+                  to_unsigned(256, ARAM_ADDR_SIZE) when reg_size = '0' or reg_fwd_inv = '0' else
+                  to_unsigned(512, ARAM_ADDR_SIZE);
 
     fft_inst : entity work.fft
     port map (
