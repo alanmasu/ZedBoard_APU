@@ -5,6 +5,8 @@
  * them in simulation:
  *   Test #N: OK
  *   Test #N: FAILED, <name> was <value>, expected <value>
+ *   Test #N-K: ..., for subtest K of test N, ended with subtest_end(); the
+ *   test then ends with subtests_end() instead of test_end()
  *   TEST PASSED, when every test passed
  */
 
@@ -21,6 +23,12 @@ void check(const char *name, uint32_t got, uint32_t expected);
 
 /* Ends the current test with its result, and goes to the next one */
 void test_end(void);
+
+/* Ends the current subtest with its result, and goes to the next one */
+void subtest_end(void);
+
+/* Ends a test made of subtests, and goes to the next test */
+void subtests_end(void);
 
 /* Prints the result of the whole suite */
 void test_report(void);
