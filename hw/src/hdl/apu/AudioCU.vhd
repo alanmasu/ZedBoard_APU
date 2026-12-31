@@ -59,7 +59,8 @@ architecture Behavioral of AudioCU is
     type cu_state is (IDLE, SETUP, FETCH, DECODE, LOAD, EXECUTE, LOAD_COPY);
     signal state, next_state : cu_state;
     signal lr, next_lr : std_logic; -- 0=left, 1=right
-    signal did_load, next_did_load : std_logic; -- LOAD ran this program -> STOP skips the right-channel pass
+    signal did_load, next_did_load : std_logic; -- LOAD ran this program -> STOP skips the right-channel pass, unless stereo
+    signal stereo, next_stereo : std_logic; -- control bit STEREO of the running shader: run the right pass after a LOAD too
     signal load_counter, next_load_counter : std_logic_vector(7 downto 0); -- 0..127 active, 128 = all sent, waiting on load_end
     signal counter, next_counter : std_logic_vector(COUNTER_SIZE-1 downto 0);
     signal op, next_op : apu_code_t;
@@ -76,6 +77,7 @@ architecture Behavioral of AudioCU is
 
     constant TO_CPU_ADDR : std_logic_vector(INSTR_ADDR_SIZE-1 downto 0) := (others => '0');
     constant FROM_CPU_ADDR : std_logic_vector(INSTR_ADDR_SIZE-1 downto 0) := std_logic_vector(to_unsigned(1, INSTR_ADDR_SIZE));
+    constant CONTROL_STEREO_BIT : integer := 16; -- bit of the control word: 1 = LOAD loads both channels
     constant SHADER_MEM_OFFSET : integer := 2; -- shader_mem[0] is instr_bram word 2, after status (word 0) and control (word 1)
 
 begin
@@ -99,6 +101,7 @@ begin
             new_grain <= '0';
             new_grain_reported <= '0';
             start_addr <= (others => '0');
+            stereo <= '0';
         elsif rising_edge(clk) then
             state <= next_state;
             lr <= next_lr;
@@ -115,6 +118,7 @@ begin
             new_grain <= next_new_grain;
             new_grain_reported <= next_new_grain_reported;
             start_addr <= next_start_addr;
+            stereo <= next_stereo;
         end if;
     end process;
 
@@ -137,6 +141,7 @@ begin
         next_new_grain <= aio_new_grain;
         next_new_grain_reported <= new_grain_reported;
         next_start_addr <= start_addr;
+        next_stereo <= stereo;
         
         ien <= '0'; iwe <= '0';
         iaddr <= (others => '0'); idata_in <= (others => '0');
@@ -165,6 +170,7 @@ begin
                 if idata_out(0) = '1' then  -- check start signal written by CPU
                     next_state <= SETUP;
                     next_start_addr <= idata_out(INSTR_ADDR_SIZE-1 downto 1);
+                    next_stereo <= idata_out(CONTROL_STEREO_BIT);
 
                     -- set 'busy' to 1
                     ien <= '1'; iwe <= '1';
@@ -218,7 +224,7 @@ begin
                 -- if op is stop, then execute go to idle or to the other channel,
                 -- otherwise transition to load state
                 if instr(INSTR_SIZE-1 downto INSTR_SIZE-APU_OP_WIDTH) = APU_OP_STOP then
-                    if lr = '0' and did_load = '0' then    -- last channel was left, going to execute right
+                    if lr = '0' and (did_load = '0' or stereo = '1') then    -- last channel was left, going to execute right
                         next_state <= FETCH;
                         next_lr <= '1';
 
@@ -228,7 +234,7 @@ begin
                         ien <= '1'; iwe <= '0';
                         iaddr <= (others => '0');
                         iaddr(INSTR_ADDR_SIZE-2 downto 0) <= std_logic_vector(unsigned(start_addr) + SHADER_MEM_OFFSET);
-                    else                -- last channel was right, or LOAD ran this program going IDLE
+                    else                -- last channel was right, or LOAD ran a mono program: going IDLE
                         next_state <= IDLE;
                         next_lr <= '0';
                         next_did_load <= '0';

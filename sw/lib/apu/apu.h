@@ -29,6 +29,8 @@ typedef struct {
 #define APU_CONTROL_START (1u << 0)
 /* The start address of the shader, in words from shader_mem[0], is in bits 10:1 */
 #define APU_CONTROL_ADDR_SHIFT 1
+/* After a LOAD, run the right-channel pass too, which loads the right grain: without it the shader runs on the left channel only */
+#define APU_CONTROL_STEREO (1u << 16)
 
 /* Writes a shader into shader_mem from addr: 0, or -1 if it does not fit */
 int apu_load_shader(apu_t *apu, uint32_t addr, const uint32_t *words, uint32_t len);
@@ -44,5 +46,8 @@ int apu_wait_idle(apu_t *apu, uint32_t timeout_us);
  * wait until busy, clear START. 1 if the APU became busy within timeout_us.
  */
 int apu_start_shader(apu_t *apu, uint32_t addr, uint32_t timeout_us);
+
+/* apu_start_shader with flags in the control word, such as APU_CONTROL_STEREO */
+int apu_start_shader_flags(apu_t *apu, uint32_t addr, uint32_t flags, uint32_t timeout_us);
 
 #endif /* APU_H */
