@@ -22,6 +22,7 @@
 #include "test_VPU.h"
 #include "test_AUDIO_IN.h"
 #include "test_FFT.h"
+#include "test_IN_LOAD.h"
 
 /* ------------------------------------------------------------------ */
 /* Common to all the tests                                             */
@@ -46,14 +47,20 @@ static uint16_t sine(int n, int period, int amplitude)
     return (uint16_t) (int16_t) (amplitude * sin(2.0 * M_PI * n / period));
 }
 
-/* Starts the shader at addr and waits until it ends */
-static void run_shader(const char *name, uint32_t addr)
+/* run_shader with flags in the control word, such as APU_CONTROL_STEREO */
+static void run_shader_flags(const char *name, uint32_t addr, uint32_t flags)
 {
     char what[64];
     snprintf(what, sizeof(what), "%s: APU busy after START", name);
-    check(what, apu_start_shader(APU, addr, SHADER_TIMEOUT_US), 1);
+    check(what, apu_start_shader_flags(APU, addr, flags, SHADER_TIMEOUT_US), 1);
     snprintf(what, sizeof(what), "%s: APU idle at the end", name);
     check(what, apu_wait_idle(APU, SHADER_TIMEOUT_US), 1);
+}
+
+/* Starts the shader at addr and waits until it ends */
+static void run_shader(const char *name, uint32_t addr)
+{
+    run_shader_flags(name, addr, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,7 +169,7 @@ static void __attribute__((unused)) test_nop(void)
 static void load_grain(int buf_start, int buf_rows, int op_start, int period, int amplitude)
 {
     // 1. write the grain in param_mem, positions 0-127. Left channel only:
-    //    after a LOAD the APU skips the right one.
+    //    without STEREO the APU skips the right one after a LOAD.
     for (int k = 0; k < GRAIN_WORDS; k++) {
         APU->param_mem_left[k] = ((uint32_t) sine(2 * k + 1, period, amplitude) << 16) | sine(2 * k, period, amplitude);
     }
@@ -405,6 +412,66 @@ static void test_fft(void)
 }
 
 /* ------------------------------------------------------------------ */
+/* Test 14: STEREO, shaders test_LOAD and test_IN_LOAD                  */
+/* ------------------------------------------------------------------ */
+
+/* After test_FFT in shader_mem, as in APU_tb */
+#define TEST_IN_LOAD_ADDR (TEST_FFT_ADDR + TEST_FFT_LEN)
+/* Two grains, 10.7 ms: the longest wait for a grain */
+#define TWO_GRAINS_US 10700
+
+/*
+ * Test 14: with the STEREO bit a shader with LOAD runs on both channels. The
+ * a-ram cannot be read from the ARM: 14-1 checks only that the shader starts
+ * and ends, 14-2 that the interrupt comes back.
+ */
+static void test_stereo_load(void)
+{
+    // The rows of the two grains, after those of test 12
+    const int left = 704;
+    const int right = left + GRAIN_ROWS;
+    uint32_t count;
+    XTime start;
+    XTime now;
+
+    // 1. Test 14-1: test_LOAD with STEREO, a different grain in each table
+    apu_load_shader(APU, TEST_LOAD_ADDR, test_LOAD_words, TEST_LOAD_LEN);
+    for (int k = 0; k < GRAIN_WORDS; k++) {
+        APU->param_mem_left[k] = ((uint32_t) sine(2 * k + 1, 32, 16000) << 16) | sine(2 * k, 32, 16000);
+        APU->param_mem_right[k] = ((uint32_t) sine(2 * k + 1, 64, 8000) << 16) | sine(2 * k, 64, 8000);
+    }
+    apu_set_param(APU, TEST_LOAD_BUF_START, left, right);
+    apu_set_param(APU, TEST_LOAD_BUF_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    apu_set_param(APU, TEST_LOAD_OP_START, left, right);
+    apu_set_param(APU, TEST_LOAD_OP_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    run_shader_flags("test_LOAD", TEST_LOAD_ADDR, APU_CONTROL_STEREO);
+    subtest_end();
+
+    // 2. Test 14-2: test_IN_LOAD with STEREO reads the grains of both
+    //    channels, so the next grain raises the interrupt again. Without
+    //    STEREO the right grain stays waiting and the interrupt stays high.
+    apu_load_shader(APU, TEST_IN_LOAD_ADDR, test_IN_LOAD_words, TEST_IN_LOAD_LEN);
+    apu_set_param(APU, TEST_IN_LOAD_IN_BUF_START, TEST_AUDIO_IN_BUF, TEST_AUDIO_IN_BUF + GRAIN_ROWS);
+    apu_set_param(APU, TEST_IN_LOAD_IN_BUF_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    apu_set_param(APU, TEST_IN_LOAD_LOAD_BUF_START, left, right);
+    apu_set_param(APU, TEST_IN_LOAD_LOAD_BUF_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    apu_set_param(APU, TEST_IN_LOAD_LOAD_OP_START, left, right);
+    apu_set_param(APU, TEST_IN_LOAD_LOAD_OP_LEN, GRAIN_WORDS, GRAIN_WORDS);
+    //    wait for a grain that nobody reads, so that the interrupt is high
+    usleep(TWO_GRAINS_US);
+    check("NEW_GRAIN before test_IN_LOAD", APU->status & APU_STATUS_NEW_GRAIN, APU_STATUS_NEW_GRAIN);
+    count = irq_count;
+    run_shader_flags("test_IN_LOAD", TEST_IN_LOAD_ADDR, APU_CONTROL_STEREO);
+    XTime_GetTime(&start);
+    do {
+        XTime_GetTime(&now);
+    } while (irq_count == count && now < start + (XTime) TWO_GRAINS_US * COUNTS_PER_SECOND / 1000000);
+    check("interrupt at the grain after test_IN_LOAD", irq_count != count, 1);
+    subtest_end();
+    subtests_end();
+}
+
+/* ------------------------------------------------------------------ */
 
 static void init_start_button(void)
 {
@@ -448,6 +515,9 @@ int main(void)
         test_start_held();
         test_irq();
         test_fft();
+        // Test 13 is the filter of the branch task/fft-limits (#59, #60)
+        testN++;
+        test_stereo_load();
         test_report();
     }
     return 0;

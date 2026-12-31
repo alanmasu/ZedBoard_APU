@@ -40,16 +40,21 @@ int apu_wait_idle(apu_t *apu, uint32_t timeout_us)
 
 int apu_start_shader(apu_t *apu, uint32_t addr, uint32_t timeout_us)
 {
+    return apu_start_shader_flags(apu, addr, 0, timeout_us);
+}
+
+int apu_start_shader_flags(apu_t *apu, uint32_t addr, uint32_t flags, uint32_t timeout_us)
+{
     uint64_t deadline;
     int ok;
     if (!apu_wait_idle(apu, timeout_us)) {
         return 0;
     }
-    apu->control = (addr << APU_CONTROL_ADDR_SHIFT) | APU_CONTROL_START;
+    apu->control = (addr << APU_CONTROL_ADDR_SHIFT) | flags | APU_CONTROL_START;
     deadline = now_us() + timeout_us;
     while ((apu->status & APU_STATUS_BUSY) == 0 && now_us() < deadline) {
     }
     ok = (apu->status & APU_STATUS_BUSY) != 0;
-    apu->control = addr << APU_CONTROL_ADDR_SHIFT;
+    apu->control = (addr << APU_CONTROL_ADDR_SHIFT) | flags;
     return ok;
 }

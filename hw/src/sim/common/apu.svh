@@ -27,6 +27,9 @@ localparam logic [31:0] APU_STATUS_NEW_GRAIN = 32'h0000_0004;
 localparam logic [31:0] APU_CONTROL_START = 32'h0000_0001;
 // The start address of the shader, in words from shader_mem[0], is in bits 10:1
 localparam int APU_CONTROL_ADDR_SHIFT = 1;
+// After a LOAD, run the right-channel pass too, which loads the right grain:
+// without it the shader runs on the left channel only
+localparam logic [31:0] APU_CONTROL_STEREO = 32'h0001_0000;
 
 // Writes a word of the APU, word is its index in the map above
 task automatic apu_write(input int word, input logic [31:0] data);
@@ -117,6 +120,11 @@ endtask
 // Warns if the shader ran more than once: a shader that ends before START is
 // cleared is started again by the CU.
 task automatic apu_start_shader(input int addr, input time timeout, output bit ok);
+    apu_start_shader_flags(addr, 32'h0, timeout, ok);
+endtask
+
+// apu_start_shader with flags in the control word, such as APU_CONTROL_STEREO
+task automatic apu_start_shader_flags(input int addr, input logic [31:0] flags, input time timeout, output bit ok);
     logic [31:0] status;
     time deadline;
     int starts;
@@ -125,14 +133,14 @@ task automatic apu_start_shader(input int addr, input time timeout, output bit o
     if (!ok) begin
         return;
     end
-    apu_write(APU_CONTROL, (addr << APU_CONTROL_ADDR_SHIFT) | APU_CONTROL_START);
+    apu_write(APU_CONTROL, (addr << APU_CONTROL_ADDR_SHIFT) | flags | APU_CONTROL_START);
     deadline = $time + timeout;
     apu_read(APU_STATUS, status);
     while ((status & APU_STATUS_BUSY) == 0 && $time < deadline) begin
         apu_read(APU_STATUS, status);
     end
     ok = (status & APU_STATUS_BUSY) != 0;
-    apu_write(APU_CONTROL, addr << APU_CONTROL_ADDR_SHIFT);
+    apu_write(APU_CONTROL, (addr << APU_CONTROL_ADDR_SHIFT) | flags);
     // The CU may still read the old control word for a couple of cycles
     repeat (2) @(posedge apu_clk);
     if (apu_shader_starts - starts > 1) begin
