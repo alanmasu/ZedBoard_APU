@@ -7,9 +7,6 @@ proc checkRequiredFiles { origin_dir} {
   set files [list \
  "[file normalize "$origin_dir/src/ip/aram_bram/aram_bram.xci"]"\
  "[file normalize "$origin_dir/src/ip/instr_bram/instr_bram.xci"]"\
- "[file normalize "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"]"\
- "[file normalize "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"]"\
- "[file normalize "$origin_dir/src/ip/fft/fft.xci"]"\
  "[file normalize "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_opcode_pkg.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/apu_internal_pkg.vhd"]"\
@@ -39,6 +36,9 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i2s_data_interface.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/zedboard_audio/i3c2.vhd"]"\
  "[file normalize "$origin_dir/src/hdl/apu/APU.vhd"]"\
+ "[file normalize "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"]"\
+ "[file normalize "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"]"\
+ "[file normalize "$origin_dir/src/ip/fft/fft.xci"]"\
  "[file normalize "$origin_dir/src/constr/zedboard_apu.xdc"]"\
  "[file normalize "$origin_dir/src/sim/common/common.svh"]"\
  "[file normalize "$origin_dir/src/sim/common/apu.svh"]"\
@@ -195,9 +195,6 @@ set obj [get_filesets sources_1]
 set files [list \
  [file normalize "${origin_dir}/src/ip/aram_bram/aram_bram.xci"] \
  [file normalize "${origin_dir}/src/ip/instr_bram/instr_bram.xci"] \
- [file normalize "${origin_dir}/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"] \
- [file normalize "${origin_dir}/src/ip/cordic_to_polar/cordic_to_polar.xci"] \
- [file normalize "${origin_dir}/src/ip/fft/fft.xci"] \
  [file normalize "${origin_dir}/src/ip/vpu_dsp/vpu_dsp.xci"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_opcode_pkg.vhd"] \
  [file normalize "${origin_dir}/src/hdl/apu/apu_internal_pkg.vhd"] \
@@ -248,33 +245,6 @@ set_property -name "registered_with_manager" -value "1" -objects $file_obj
 if { ![get_property "is_locked" $file_obj] } {
   set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
 }
-
-set file "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
-}
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-
-set file "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
-}
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
-
-set file "$origin_dir/src/ip/fft/fft.xci"
-set file [file normalize $file]
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
-if { ![get_property "is_locked" $file_obj] } {
-  set_property -name "generate_synth_checkpoint" -value "0" -objects $file_obj
-}
-set_property -name "registered_with_manager" -value "1" -objects $file_obj
 
 set file "$origin_dir/src/ip/vpu_dsp/vpu_dsp.xci"
 set file [file normalize $file]
@@ -435,6 +405,69 @@ set_property -name "dataflow_viewer_settings" -value "min_width=16" -objects $ob
 set_property -name "top" -value "system_wrapper" -objects $obj
 set_property -name "top_auto_set" -value "0" -objects $obj
 
+# Set 'sources_1' fileset object
+set obj [get_filesets sources_1]
+set files [list \
+ [file normalize "${origin_dir}/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sources_1' fileset file properties for remote files
+set file "$origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
+
+# Set 'sources_1' fileset file properties for local files
+# None
+
+# Set 'sources_1' fileset object
+set obj [get_filesets sources_1]
+set files [list \
+ [file normalize "${origin_dir}/src/ip/cordic_to_polar/cordic_to_polar.xci"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sources_1' fileset file properties for remote files
+set file "$origin_dir/src/ip/cordic_to_polar/cordic_to_polar.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
+
+# Set 'sources_1' fileset file properties for local files
+# None
+
+# Set 'sources_1' fileset object
+set obj [get_filesets sources_1]
+set files [list \
+ [file normalize "${origin_dir}/src/ip/fft/fft.xci"] \
+]
+add_files -norecurse -fileset $obj $files
+
+# Set 'sources_1' fileset file properties for remote files
+set file "$origin_dir/src/ip/fft/fft.xci"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "generate_files_for_reference" -value "0" -objects $file_obj
+set_property -name "registered_with_manager" -value "1" -objects $file_obj
+if { ![get_property "is_locked" $file_obj] } {
+  set_property -name "synth_checkpoint_mode" -value "Singular" -objects $file_obj
+}
+
+
+# Set 'sources_1' fileset file properties for local files
+# None
+
 # Create 'constrs_1' fileset (if not found)
 if {[string equal [get_filesets -quiet constrs_1] ""]} {
   create_fileset -constrset constrs_1
@@ -583,12 +616,6 @@ set obj [get_filesets utils_1]
 
 
 # Adding sources referenced in BDs, if not already added
-if { [get_files [list aram_bram.xci]] == "" } {
-  import_files -quiet -fileset sources_1 $origin_dir/src/ip/aram_bram/aram_bram.xci
-}
-if { [get_files [list instr_bram.xci]] == "" } {
-  import_files -quiet -fileset sources_1 $origin_dir/src/ip/instr_bram/instr_bram.xci
-}
 if { [get_files [list cordic_to_cartesian.xci]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/ip/cordic_to_cartesian/cordic_to_cartesian.xci
 }
@@ -597,6 +624,12 @@ if { [get_files [list cordic_to_polar.xci]] == "" } {
 }
 if { [get_files [list fft.xci]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/ip/fft/fft.xci
+}
+if { [get_files [list aram_bram.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/aram_bram/aram_bram.xci
+}
+if { [get_files [list instr_bram.xci]] == "" } {
+  import_files -quiet -fileset sources_1 $origin_dir/src/ip/instr_bram/instr_bram.xci
 }
 if { [get_files [list vpu_dsp.xci]] == "" } {
   import_files -quiet -fileset sources_1 $origin_dir/src/ip/vpu_dsp/vpu_dsp.xci
