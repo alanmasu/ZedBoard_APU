@@ -7,11 +7,17 @@
  *   out and the UART menu is always on;
  * - the IR upload is not called: no mode reads the IR;
  * - the global timer is started, for the timeouts of sw/lib/apu;
+ * - one interrupt per grain instead of polling the status;
+ * - each shader runs to its end before the next parameters are written,
+ *   because the shaders share param_mem;
+ * - the volume goes only to the shader of the current mode;
  * - printf instead of printuart.
  */
 
 #include <stdio.h>
 #include "xparameters.h"
+#include "xscugic.h"
+#include "xil_exception.h"
 #include "xil_io.h"
 #include "xiltimer.h"
 #include "xuartps_hw.h"
@@ -31,10 +37,12 @@
 
 // ---- ARM platform ----
 
+// The original returns once the shader has started: this one waits for its end
 #define SHADER_TIMEOUT_US 1000
 
-static uint32_t apu_has_new_grain(apu_t* apu) {
-    return (apu->status & APU_STATUS_NEW_GRAIN) != 0;
+static void apu_run_shader(apu_t* apu, uint32_t addr) {
+    apu_start_shader(apu, addr, SHADER_TIMEOUT_US);
+    apu_wait_idle(apu, SHADER_TIMEOUT_US);
 }
 
 // little endian, as ir_protocol.py sends it
@@ -46,14 +54,36 @@ static uint32_t uart_read_word(void) {
     return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
 }
 
+// IRQ_F2P[0] of the PS7 is the shared peripheral interrupt 61 of the GIC
+#define APU_IRQ_ID 61
+#define GIC_RISING_EDGE 0x3
+#define APU_IRQ_PRIORITY 0xA0
+
 // The global timer of XTime, for the timeouts of sw/lib/apu: the FSBL starts
 // it when the board boots from the SD, but not when Vitis loads the app
 // through JTAG
 #define GLOBAL_TIMER_CONTROL 0xF8F00208
 #define GLOBAL_TIMER_ENABLE 0x1
 
+static XScuGic gic;
+// set by the interrupt of each grain, cleared when the grain is processed
+static volatile int grain_waiting = 0;
+
+static void apu_irq_handler(void* data) {
+    (void) data;
+    grain_waiting = 1;
+}
+
 static void init_board(void) {
+    XScuGic_Config* gic_config = XScuGic_LookupConfig(XPAR_XSCUGIC_0_BASEADDR);
     Xil_Out32(GLOBAL_TIMER_CONTROL, Xil_In32(GLOBAL_TIMER_CONTROL) | GLOBAL_TIMER_ENABLE);
+
+    XScuGic_CfgInitialize(&gic, gic_config, gic_config->CpuBaseAddress);
+    Xil_ExceptionRegisterHandler(XIL_EXCEPTION_ID_INT, (Xil_ExceptionHandler) XScuGic_InterruptHandler, &gic);
+    Xil_ExceptionEnable();
+    XScuGic_SetPriorityTriggerType(&gic, APU_IRQ_ID, APU_IRQ_PRIORITY, GIC_RISING_EDGE);
+    XScuGic_Connect(&gic, APU_IRQ_ID, apu_irq_handler, NULL);
+    XScuGic_Enable(&gic, APU_IRQ_ID);
 }
 
 // ---- The firmware of the authors ----
@@ -131,6 +161,8 @@ static int parse_signed_x10(const char* s, int len, int* out) {
 #define VOL_DB_X10_MAX 60
 
 static int volume_db_x10 = VOL_DB_X10_UNITY;
+// position of the volume in param_mem for the shader of the current mode, -1 = none
+static int volume_param = -1;
 
 // 10^(dB/20) as Q8.8, 1 dB steps from -60 to +6
 static const uint16_t db_to_q88[] = {
@@ -161,8 +193,9 @@ static uint32_t db_x10_to_q88(int db_x10) {
 
 static void apply_volume(void) {
     uint32_t q88 = db_x10_to_q88(volume_db_x10);
-    apu_set_param(APU, EXAMPLE_VOLUME_V_VOLUME, q88, q88);
-    apu_set_param(APU, EXAMPLE_DELAY_D_VOLUME, q88, q88);
+    if (volume_param >= 0) {
+        apu_set_param(APU, volume_param, q88, q88);
+    }
 }
 
 static void print_volume(void) {
@@ -190,11 +223,12 @@ static void mode_passthrough_select(void) {
     apu_set_param(APU, EXAMPLE_VOLUME_V_IN_START, 0, 128);
     apu_set_param(APU, EXAMPLE_VOLUME_V_GRAIN_LEN, GRAIN_ROWS, GRAIN_ROWS);
     apu_set_param(APU, EXAMPLE_VOLUME_V_OP_LEN, GRAIN_ROWS, GRAIN_ROWS);
+    volume_param = EXAMPLE_VOLUME_V_VOLUME;
     apply_volume();
 }
 
 static void mode_passthrough_grain(void) {
-    apu_start_shader(APU, PASSTHROUGH_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, PASSTHROUGH_SHADER_ADDR);
 }
 
 //Synth
@@ -246,7 +280,7 @@ static void mode_synth_grain(void) {
     // drain the real grain-arrival pulse first (both channels)
     apu_set_param(APU, EXAMPLE_SYNTH_DRAIN_S_DRAIN_START, 0, 128);
     apu_set_param(APU, EXAMPLE_SYNTH_DRAIN_S_DRAIN_LEN, GRAIN_ROWS, GRAIN_ROWS);
-    apu_start_shader(APU, SYNTH_DRAIN_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_DRAIN_SHADER_ADDR);
 
     uint32_t gain_q88 = db_x10_to_q88(volume_db_x10);
 
@@ -260,11 +294,11 @@ static void mode_synth_grain(void) {
         apu_set_param(APU, i, word, word);
     }
 
-    apu_start_shader(APU, SYNTH_LOAD_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
 
     apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_START, SYNTH_ROW, SYNTH_ROW);
     apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_LEN, GRAIN_ROWS, GRAIN_ROWS);
-    apu_start_shader(APU, SYNTH_PLAY_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_PLAY_SHADER_ADDR);
 }
 
 static void print_frequency(void) {
@@ -352,13 +386,13 @@ static void keys_load_note(int n, uint32_t gain_q88, uint32_t target) {
     }
     apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, target, target);
     apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, target, target);
-    apu_start_shader(APU, SYNTH_LOAD_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
 }
 
 static void mode_keys_grain(void) {
     apu_set_param(APU, EXAMPLE_SYNTH_DRAIN_S_DRAIN_START, 0, 128);
     apu_set_param(APU, EXAMPLE_SYNTH_DRAIN_S_DRAIN_LEN, GRAIN_ROWS, GRAIN_ROWS);
-    apu_start_shader(APU, SYNTH_DRAIN_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_DRAIN_SHADER_ADDR);
 
     uint32_t gain_q88 = db_x10_to_q88(volume_db_x10);
     int any_active = 0;
@@ -374,7 +408,7 @@ static void mode_keys_grain(void) {
             apu_set_param(APU, EXAMPLE_KEYS_ADD_K_ACC_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
             apu_set_param(APU, EXAMPLE_KEYS_ADD_K_ACC_LEN, GRAIN_ROWS, GRAIN_ROWS);
             apu_set_param(APU, EXAMPLE_KEYS_ADD_K_TEMP_START, KEYS_TEMP_ROW, KEYS_TEMP_ROW);
-            apu_start_shader(APU, KEYS_ADD_SHADER_ADDR, SHADER_TIMEOUT_US); // accumulator += temp
+            apu_run_shader(APU, KEYS_ADD_SHADER_ADDR); // accumulator += temp
         }
     }
 
@@ -384,12 +418,12 @@ static void mode_keys_grain(void) {
         }
         apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
         apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
-        apu_start_shader(APU, SYNTH_LOAD_SHADER_ADDR, SHADER_TIMEOUT_US);
+        apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
     }
 
     apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
     apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_LEN, GRAIN_ROWS, GRAIN_ROWS);
-    apu_start_shader(APU, SYNTH_PLAY_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, SYNTH_PLAY_SHADER_ADDR);
 }
 
 // AmpMod
@@ -433,7 +467,7 @@ static void mode_ampmod_grain(void) {
 
     apu_set_param(APU, EXAMPLE_AMPMOD_IN_AM_IN_START, 0, 128);
     apu_set_param(APU, EXAMPLE_AMPMOD_IN_AM_IN_LEN, GRAIN_ROWS, GRAIN_ROWS);
-    apu_start_shader(APU, AMPMOD_IN_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, AMPMOD_IN_SHADER_ADDR);
 
     // modulator wave for the grain, with volume folded in
     uint32_t gain_q88 = db_x10_to_q88(volume_db_x10);
@@ -455,13 +489,13 @@ static void mode_ampmod_grain(void) {
         apu_set_param(APU, i, word, word);
     }
 
-    apu_start_shader(APU, AMPMOD_LOAD_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, AMPMOD_LOAD_SHADER_ADDR);
 
     apu_set_param(APU, EXAMPLE_AMPMOD_PROCESS_AM_AUDIO_START, 0, 128);
     apu_set_param(APU, EXAMPLE_AMPMOD_PROCESS_AM_GRAIN_LEN, GRAIN_ROWS, GRAIN_ROWS);
     apu_set_param(APU, EXAMPLE_AMPMOD_PROCESS_AM_OP_LEN, GRAIN_ROWS, GRAIN_ROWS);
     apu_set_param(APU, EXAMPLE_AMPMOD_PROCESS_AM_MOD_START, AM_MOD_ROW, AM_MOD_ROW);
-    apu_start_shader(APU, AMPMOD_PROCESS_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, AMPMOD_PROCESS_SHADER_ADDR);
 }
 
 static void print_ampmod(void) {
@@ -551,6 +585,7 @@ static void mode_delay_select(void) {
     delay_grain_counter = 0;
     delay_num_slots = delay_ms_x10_to_slots(delay_time_ms_x10);
     apply_delay_feedback();
+    volume_param = EXAMPLE_DELAY_D_VOLUME;
     apply_volume();
 }
 
@@ -559,7 +594,7 @@ static void mode_delay_grain(void) {
     uint32_t row_l = DELAY_RING_BASE_L + slot * DELAY_SLOT_SPACING;
     uint32_t row_r = DELAY_RING_BASE_R + slot * DELAY_SLOT_SPACING;
     apu_set_param(APU, EXAMPLE_DELAY_D_DELAY_START, row_l, row_r);
-    apu_start_shader(APU, DELAY_SHADER_ADDR, SHADER_TIMEOUT_US);
+    apu_run_shader(APU, DELAY_SHADER_ADDR);
     delay_grain_counter++;
 }
 
@@ -657,7 +692,12 @@ static void set_mode(int idx) {
     entry_buf_len = 0;
     entering_volume = 0;
     entering_delay_time = 0;
+    volume_param = -1;
     modes[current_mode].on_select();
+    // a grain not read before gives no new edge: take it from the status
+    if (APU->status & APU_STATUS_NEW_GRAIN) {
+        grain_waiting = 1;
+    }
     // update_mode_leds();
     print_status();
 }
@@ -703,7 +743,7 @@ static void __attribute__((unused)) ir_preload_stage(void) {
             apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_LEN, GRAIN_ROWS, GRAIN_ROWS);
             apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, target, target);
             apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_LEN, GRAIN_ROWS, GRAIN_ROWS);
-            apu_start_shader(APU, SYNTH_LOAD_SHADER_ADDR, SHADER_TIMEOUT_US);
+            apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
 
             grain_index++;
             XUartPs_SendByte(STDIN_BASEADDRESS, IR_ACK_SIGNAL);
@@ -749,7 +789,9 @@ int main() {
 
     while (1)
     {
-        if (apu_has_new_grain(APU) && modes[current_mode].on_grain) {
+        // in Off the grain stays waiting, and the next mode processes it
+        if (grain_waiting && modes[current_mode].on_grain) {
+            grain_waiting = 0;
             modes[current_mode].on_grain();
         }
 
