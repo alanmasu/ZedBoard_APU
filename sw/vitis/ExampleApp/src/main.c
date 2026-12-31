@@ -11,6 +11,8 @@
  * - each shader runs to its end before the next parameters are written,
  *   because the shaders share param_mem;
  * - the volume goes only to the shader of the current mode;
+ * - a Mix mode: Line In plus the tone of Synth in place of a file grain,
+ *   each with its own volume;
  * - printf instead of printuart.
  */
 
@@ -32,6 +34,7 @@
 #include "example_ampmod_process.h"
 #include "example_delay.h"
 #include "example_keys_add.h"
+#include "example_mix.h"
 
 // #define GPIO ((gpio_t*) 0x00029000) //base address of GPIO peripheral
 
@@ -112,6 +115,7 @@ typedef struct {
 #define AMPMOD_PROCESS_SHADER_ADDR (AMPMOD_LOAD_SHADER_ADDR + (int)(sizeof(example_ampmod_load_words) / sizeof(example_ampmod_load_words[0])))
 #define DELAY_SHADER_ADDR (AMPMOD_PROCESS_SHADER_ADDR + (int)(sizeof(example_ampmod_process_words) / sizeof(example_ampmod_process_words[0])))
 #define KEYS_ADD_SHADER_ADDR (DELAY_SHADER_ADDR + (int)(sizeof(example_delay_words) / sizeof(example_delay_words[0])))
+#define MIX_SHADER_ADDR (KEYS_ADD_SHADER_ADDR + (int)(sizeof(example_keys_add_words) / sizeof(example_keys_add_words[0])))
 
 #define ENTRY_BUF_CAP 8
 static char entry_buf[ENTRY_BUF_CAP];
@@ -598,6 +602,62 @@ static void mode_delay_grain(void) {
     delay_grain_counter++;
 }
 
+// Mix: Line In plus the tone of Synth, which stands in for a file grain
+
+#define MIX_FILE_ROW_L 256 // a-ram rows of the file grain, one per channel
+#define MIX_FILE_ROW_R 384
+#define MIX_FILE_DB_X10_DEFAULT (-60) // -6.0 dB, headroom for the sum
+
+static int mix_file_db_x10 = MIX_FILE_DB_X10_DEFAULT;
+
+static void apply_mix_file_volume(void) {
+    uint32_t q88 = db_x10_to_q88(mix_file_db_x10);
+    apu_set_param(APU, EXAMPLE_MIX_M_FILE_VOLUME, q88, q88);
+}
+
+static void mode_mix_select(void) {
+    apu_set_param(APU, EXAMPLE_MIX_M_IN_START, 0, 128);
+    apu_set_param(APU, EXAMPLE_MIX_M_FILE_START, MIX_FILE_ROW_L, MIX_FILE_ROW_R);
+    apu_set_param(APU, EXAMPLE_MIX_M_LEN, GRAIN_ROWS, GRAIN_ROWS);
+    // the global volume is the one of Line In
+    volume_param = EXAMPLE_MIX_M_IN_VOLUME;
+    apply_volume();
+    apply_mix_file_volume();
+    synth_set_frequency(synth_freq_x10);
+}
+
+static void mode_mix_grain(void) {
+    // the tone without gain: the shader applies the volume
+    for (int i = 0; i < GRAIN_ROWS; i++) {
+        int16_t s0 = synth_sine_table[synth_phase >> 24];
+        synth_phase += synth_phase_inc;
+        int16_t s1 = synth_sine_table[synth_phase >> 24];
+        synth_phase += synth_phase_inc;
+
+        uint32_t word = ((uint32_t)(uint16_t)s0) | (((uint32_t)(uint16_t)s1) << 16);
+        apu_set_param(APU, i, word, word);
+    }
+
+    // without STEREO the LOAD skips the right channel
+    apu_start_shader_flags(APU, MIX_SHADER_ADDR, APU_CONTROL_STEREO, SHADER_TIMEOUT_US);
+    apu_wait_idle(APU, SHADER_TIMEOUT_US);
+}
+
+static void print_mix(void) {
+    int mag = mix_file_db_x10 < 0 ? -mix_file_db_x10 : mix_file_db_x10;
+    printf("Tone volume: %s%d.%d dB\n", mix_file_db_x10 < 0 ? "-" : "", mag / 10, mag % 10);
+    print_frequency();
+}
+
+static void mix_apply_number(int db_x10) {
+    if (db_x10 < VOL_DB_X10_MIN) db_x10 = VOL_DB_X10_MIN;
+    if (db_x10 > VOL_DB_X10_MAX) db_x10 = VOL_DB_X10_MAX;
+    mix_file_db_x10 = db_x10;
+    apply_mix_file_volume();
+    printf("\n");
+    print_mix();
+}
+
 // Mode table
 
 static const demo_mode_t modes[] = {
@@ -611,6 +671,8 @@ static const demo_mode_t modes[] = {
       "e.g. 5, 0.1, 200, range 0.1..2000 Hz", 0 },
     { "Delay",       mode_delay_select,       mode_delay_grain,        delay_apply_number,  print_delay,
       "e.g. 55, 0, 90, range 0..90 %", 0 },
+    { "Mix",         mode_mix_select,         mode_mix_grain,          mix_apply_number,    print_mix,
+      "e.g. -6, 0, +3.5, range -60..+6 dB", 0 },
 };
 #define NUM_MODES ((int)(sizeof(modes) / sizeof(modes[0])))
 
@@ -636,6 +698,7 @@ static void print_help(void) {
     printf("?   : this help\n");
     printf("In a mode with an adjustable value: type it + Enter to set\n");
     printf("In Keys mode: a-w-s-e-d-f-t-g-y-h-u-j-k play C4..C5, space releases all\n");
+    printf("In Mix mode: v sets Line In, a typed value the tone (frequency of Synth)\n");
 }
 
 static void print_status(void) {
@@ -774,6 +837,8 @@ int main() {
                      sizeof(example_delay_words) / sizeof(example_delay_words[0]));
     apu_load_shader(APU, KEYS_ADD_SHADER_ADDR, example_keys_add_words,
                      sizeof(example_keys_add_words) / sizeof(example_keys_add_words[0]));
+    apu_load_shader(APU, MIX_SHADER_ADDR, example_mix_words,
+                     sizeof(example_mix_words) / sizeof(example_mix_words[0]));
 
     // ir_preload_stage();
 
