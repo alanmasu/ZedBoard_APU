@@ -13,6 +13,9 @@
  * - the volume goes only to the shader of the current mode;
  * - a Mix mode: Line In plus the tone of Synth in place of a file grain,
  *   each with its own volume;
+ * - Keys loads its notes on both channels, into rows of their own, because
+ *   keys_add runs on both and added every note but the first twice,
+ *   and with 18 dB less gain, because the sum of the notes clips;
  * - printf instead of printuart.
  */
 
@@ -45,6 +48,12 @@
 
 static void apu_run_shader(apu_t* apu, uint32_t addr) {
     apu_start_shader(apu, addr, SHADER_TIMEOUT_US);
+    apu_wait_idle(apu, SHADER_TIMEOUT_US);
+}
+
+// without STEREO a shader with LOAD skips the right channel
+static void apu_run_shader_stereo(apu_t* apu, uint32_t addr) {
+    apu_start_shader_flags(apu, addr, APU_CONTROL_STEREO, SHADER_TIMEOUT_US);
     apu_wait_idle(apu, SHADER_TIMEOUT_US);
 }
 
@@ -321,6 +330,11 @@ static void synth_apply_number(int freq_x10) {
 // Keys
 #define KEYS_ACCUM_ROW 11520
 #define KEYS_TEMP_ROW 11776
+// right channel rows: keys_add runs on both channels
+#define KEYS_ACCUM_ROW_R (KEYS_ACCUM_ROW + GRAIN_ROWS)
+#define KEYS_TEMP_ROW_R (KEYS_TEMP_ROW + GRAIN_ROWS)
+// headroom for the sum of the notes, which does not saturate
+#define KEYS_HEADROOM_DB_X10 (-180)
 #define KEYS_NUM_NOTES 13
 static const char keys_key_map[KEYS_NUM_NOTES] = {'a','w','s','e','d','f','t','g','y','h','u','j','k'};
 static const char* const keys_note_name[KEYS_NUM_NOTES] = {"C4","C#4","D4","D#4","E4","F4","F#4","G4","G#4","A4","A#4","B4","C5"};
@@ -379,7 +393,7 @@ static void mode_keys_select(void) {
     }
 }
 
-static void keys_load_note(int n, uint32_t gain_q88, uint32_t target) {
+static void keys_load_note(int n, uint32_t gain_q88, uint32_t target_l, uint32_t target_r) {
     for (int i = 0; i < GRAIN_ROWS; i++) {
         int16_t s0 = (int16_t)(((int32_t)synth_sine_table[keys_phase[n] >> 24] * (int32_t)gain_q88) >> 8);
         keys_phase[n] += keys_phase_inc[n];
@@ -388,9 +402,9 @@ static void keys_load_note(int n, uint32_t gain_q88, uint32_t target) {
         uint32_t word = ((uint32_t)(uint16_t)s0) | (((uint32_t)(uint16_t)s1) << 16);
         apu_set_param(APU, i, word, word);
     }
-    apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, target, target);
-    apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, target, target);
-    apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
+    apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, target_l, target_r);
+    apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, target_l, target_r);
+    apu_run_shader_stereo(APU, SYNTH_LOAD_SHADER_ADDR);
 }
 
 static void mode_keys_grain(void) {
@@ -398,20 +412,20 @@ static void mode_keys_grain(void) {
     apu_set_param(APU, EXAMPLE_SYNTH_DRAIN_S_DRAIN_LEN, GRAIN_ROWS, GRAIN_ROWS);
     apu_run_shader(APU, SYNTH_DRAIN_SHADER_ADDR);
 
-    uint32_t gain_q88 = db_x10_to_q88(volume_db_x10);
+    uint32_t gain_q88 = db_x10_to_q88(volume_db_x10 + KEYS_HEADROOM_DB_X10);
     int any_active = 0;
 
     for (int n = 0; n < KEYS_NUM_NOTES; n++) {
         if (!keys_active[n]) continue;
 
         if (!any_active) {
-            keys_load_note(n, gain_q88, KEYS_ACCUM_ROW);
+            keys_load_note(n, gain_q88, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW_R);
             any_active = 1;
         } else {
-            keys_load_note(n, gain_q88, KEYS_TEMP_ROW);
-            apu_set_param(APU, EXAMPLE_KEYS_ADD_K_ACC_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
+            keys_load_note(n, gain_q88, KEYS_TEMP_ROW, KEYS_TEMP_ROW_R);
+            apu_set_param(APU, EXAMPLE_KEYS_ADD_K_ACC_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW_R);
             apu_set_param(APU, EXAMPLE_KEYS_ADD_K_ACC_LEN, GRAIN_ROWS, GRAIN_ROWS);
-            apu_set_param(APU, EXAMPLE_KEYS_ADD_K_TEMP_START, KEYS_TEMP_ROW, KEYS_TEMP_ROW);
+            apu_set_param(APU, EXAMPLE_KEYS_ADD_K_TEMP_START, KEYS_TEMP_ROW, KEYS_TEMP_ROW_R);
             apu_run_shader(APU, KEYS_ADD_SHADER_ADDR); // accumulator += temp
         }
     }
@@ -420,12 +434,12 @@ static void mode_keys_grain(void) {
         for (int i = 0; i < GRAIN_ROWS; i++) {
             apu_set_param(APU, i, 0, 0);
         }
-        apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
-        apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
-        apu_run_shader(APU, SYNTH_LOAD_SHADER_ADDR);
+        apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_WAVE_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW_R);
+        apu_set_param(APU, EXAMPLE_SYNTH_LOAD_S_OP_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW_R);
+        apu_run_shader_stereo(APU, SYNTH_LOAD_SHADER_ADDR);
     }
 
-    apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW);
+    apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_START, KEYS_ACCUM_ROW, KEYS_ACCUM_ROW_R);
     apu_set_param(APU, EXAMPLE_SYNTH_PLAY_S_PLAY_LEN, GRAIN_ROWS, GRAIN_ROWS);
     apu_run_shader(APU, SYNTH_PLAY_SHADER_ADDR);
 }
