@@ -111,6 +111,7 @@ typedef struct {
     void (*print_value)(void);      // prints the mode's current adjustable value; NULL = none
     const char* number_hint;        // shown on an invalid typed value; NULL = no numeric entry
     int (*handle_key)(char c);      // mode-specific key, returns 1 if consumed; NULL = none
+    const char* help;               // the commands of this mode, one per line; NULL = none
 } demo_mode_t;
 
 
@@ -223,6 +224,7 @@ static void volume_apply_number(int db_x10) {
     apply_volume();
     printf("\n");
     print_volume();
+    printf("---\n");
 }
 
 // Off
@@ -325,6 +327,7 @@ static void synth_apply_number(int freq_x10) {
     synth_set_frequency(freq_x10);
     printf("\n");
     print_frequency();
+    printf("---\n");
 }
 
 // Keys
@@ -365,8 +368,8 @@ static int keys_handle_key(char c) {
         for (int n = 0; n < KEYS_NUM_NOTES; n++) {
             keys_active[n] = 0;
         }
-        printf("\n");
         print_keys_status();
+        printf("---\n");
         return 1;
     }
     for (int n = 0; n < KEYS_NUM_NOTES; n++) {
@@ -375,8 +378,8 @@ static int keys_handle_key(char c) {
             if (keys_active[n]) {
                 keys_phase[n] = 0;
             }
-            printf("\n");
             print_keys_status();
+            printf("---\n");
             return 1;
         }
     }
@@ -529,12 +532,13 @@ static void ampmod_apply_number(int freq_x10) {
     am_set_frequency(freq_x10);
     printf("\n");
     print_ampmod();
+    printf("---\n");
 }
 
 static void toggle_am_bipolar(void) {
     am_bipolar = !am_bipolar;
-    printf("\n");
     print_ampmod();
+    printf("---\n");
 }
 
 // Delay
@@ -584,6 +588,7 @@ static void delay_apply_number(int feedback_x10) {
     apply_delay_feedback();
     printf("\n");
     print_delay();
+    printf("---\n");
 }
 
 static void delay_time_apply_number(int ms_x10) {
@@ -593,6 +598,7 @@ static void delay_time_apply_number(int ms_x10) {
     delay_num_slots = delay_ms_x10_to_slots(ms_x10);
     printf("\n");
     print_delay();
+    printf("---\n");
 }
 
 static void mode_delay_select(void) {
@@ -670,23 +676,33 @@ static void mix_apply_number(int db_x10) {
     apply_mix_file_volume();
     printf("\n");
     print_mix();
+    printf("---\n");
 }
 
 // Mode table
 
 static const demo_mode_t modes[] = {
-    { "Off",         mode_off_select,         0,                       0,                   0,                 0, 0 },
-    { "Passthrough", mode_passthrough_select, mode_passthrough_grain,  0,                   0,                 0, 0 },
+    { "Off",         mode_off_select,         0,                       0,                   0,                 0, 0, 0 },
+    { "Passthrough", mode_passthrough_select, mode_passthrough_grain,  0,                   0,                 0, 0, 0 },
     { "Synth",       mode_synth_select,       mode_synth_grain,        synth_apply_number,  print_frequency,
-      "e.g. 440, 440.5, range 20..20000 Hz", 0 },
+      "e.g. 440, 440.5, range 20..20000 Hz", 0,
+      "  <value> + Enter : frequency, 20..20000 Hz\n" },
     { "Keys",        mode_keys_select,        mode_keys_grain,         0,                   print_keys_status,
-      0, keys_handle_key },
+      0, keys_handle_key,
+      "  a w s e d f t g y h u j k : toggle C4..C5\n"
+      "  space                     : release all\n" },
     { "AmpMod",      mode_ampmod_select,      mode_ampmod_grain,       ampmod_apply_number, print_ampmod,
-      "e.g. 5, 0.1, 200, range 0.1..2000 Hz", 0 },
+      "e.g. 5, 0.1, 200, range 0.1..2000 Hz", 0,
+      "  <value> + Enter : modulator frequency, 0.1..2000 Hz\n"
+      "  b               : toggle bipolar/unipolar (ring-mod/tremolo)\n" },
     { "Delay",       mode_delay_select,       mode_delay_grain,        delay_apply_number,  print_delay,
-      "e.g. 55, 0, 90, range 0..90 %", 0 },
+      "e.g. 55, 0, 90, range 0..90 %", 0,
+      "  <value> + Enter : feedback, 0..90 %\n"
+      "  m               : delay time -- type a ms value + Enter\n" },
     { "Mix",         mode_mix_select,         mode_mix_grain,          mix_apply_number,    print_mix,
-      "e.g. -6, 0, +3.5, range -60..+6 dB", 0 },
+      "e.g. -6, 0, +3.5, range -60..+6 dB", 0,
+      "  <value> + Enter : tone volume, -60..+6 dB (frequency of Synth)\n"
+      "  v               : Line In volume\n" },
 };
 #define NUM_MODES ((int)(sizeof(modes) / sizeof(modes[0])))
 
@@ -702,25 +718,26 @@ static int current_mode = 0;
 // }
 
 static void print_help(void) {
-    printf("\n-- APU Demo --\n");
+    printf("-- APU Demo --\n");
     // printf("SW1-SW6 : select mode directly (matches LED1-LED6)\n");
     printf("n/p : next/prev mode\n");
     printf("l   : list modes\n");
     printf("v   : set volume (any mode) -- type a dB value + Enter\n");
-    printf("m   : set Delay's delay time -- type a ms value + Enter\n");
-    printf("b   : toggle AmpMod bipolar/unipolar (ring-mod/tremolo)\n");
     printf("?   : this help\n");
-    printf("In a mode with an adjustable value: type it + Enter to set\n");
-    printf("In Keys mode: a-w-s-e-d-f-t-g-y-h-u-j-k play C4..C5, space releases all\n");
-    printf("In Mix mode: v sets Line In, a typed value the tone (frequency of Synth)\n");
 }
 
+// the general commands, then the commands and the values of the mode
 static void print_status(void) {
-    printf("Mode: %s\n", modes[current_mode].name);
+    print_help();
+    printf("==== Mode %d/%d: %s ====\n", current_mode, NUM_MODES - 1, modes[current_mode].name);
+    if (modes[current_mode].help) {
+        printf("%s", modes[current_mode].help);
+    }
     if (modes[current_mode].print_value) {
         modes[current_mode].print_value();
     }
     print_volume();
+    printf("---\n");
 }
 
 static void finalize_entry(void) {
@@ -745,7 +762,7 @@ static void finalize_entry(void) {
         if (hint) {
             printf(" (expected %s)", hint);
         }
-        printf("\n");
+        printf("\n---\n");
     }
     entering_volume = 0;
     entering_delay_time = 0;
@@ -760,6 +777,7 @@ static void list_modes(void) {
         }
         printf("\n");
     }
+    printf("---\n");
 }
 
 static void set_mode(int idx) {
@@ -858,7 +876,6 @@ int main() {
 
     synth_init_table();
     am_init_table();
-    print_help();
     set_mode(0);
 
     //UART menu is gated by SW0
@@ -919,15 +936,15 @@ int main() {
                         case 'v': case 'V':
                             entering_volume = 1;
                             entry_buf_len = 0;
-                            printf("\nVolume (dB): ");
+                            printf("Volume (dB): ");
                             break;
                         case 'm': case 'M':
                             entering_delay_time = 1;
                             entry_buf_len = 0;
-                            printf("\nDelay time (ms): ");
+                            printf("Delay time (ms): ");
                             break;
                         case 'b': case 'B': toggle_am_bipolar(); break;
-                        case '?': print_help(); break;
+                        case '?': print_status(); break;
                         default: break;
                     }
                 }
