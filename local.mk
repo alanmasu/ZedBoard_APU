@@ -52,3 +52,23 @@ sim_rerun: shaders
 	fi
 
 .PHONY: shaders shaders_clean sim_rerun
+
+# Driver of the APU, not packaged: built against the kernel of
+# 'make linux_kernel' and copied to the SD card, which the template does only
+# for hw/ip/*/linux-driver/. Until the template does it (its issue #13).
+# CROSS_COMPILE as in sw/config.sh.
+LINUX_KDIR = $(abspath $(or $(LINUX_BUILD_DIR),out/sw/linux))
+
+linux_sd: linux_driver_apu
+
+linux_driver_apu: linux_kernel
+	$(MAKE) -C sw/drivers/apu KDIR=$(LINUX_KDIR) ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
+	mkdir -p out/sd-card
+	cp sw/drivers/apu/apu.ko out/sd-card/
+
+linux_clean: linux_driver_apu_clean
+
+linux_driver_apu_clean:
+	$(MAKE) -C sw/drivers/apu KDIR=$(LINUX_KDIR) clean
+
+.PHONY: linux_driver_apu linux_driver_apu_clean
