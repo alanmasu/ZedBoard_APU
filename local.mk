@@ -59,7 +59,7 @@ sim_rerun: shaders
 # CROSS_COMPILE as in sw/config.sh.
 LINUX_KDIR = $(abspath $(or $(LINUX_BUILD_DIR),out/sw/linux))
 
-linux_sd: linux_driver_apu
+linux_sd: linux_driver_apu linux_apps
 
 # shaders: the driver includes out/shaders/examples/example_mix.h
 linux_driver_apu: linux_kernel shaders
@@ -67,9 +67,19 @@ linux_driver_apu: linux_kernel shaders
 	mkdir -p out/sd-card
 	cp sw/drivers/apu/apu.ko out/sd-card/
 
-linux_clean: linux_driver_apu_clean
+# Applications of sw/apps/: each one builds into its out/ with its Makefile,
+# then the result is copied to the SD card
+linux_apps:
+	$(MAKE) -C sw/apps/apu-stream CROSS_COMPILE=arm-linux-gnueabihf-
+	mkdir -p out/sd-card
+	cp sw/apps/apu-stream/out/apu-stream out/sd-card/
+
+linux_clean: linux_driver_apu_clean linux_apps_clean
 
 linux_driver_apu_clean:
 	$(MAKE) -C sw/drivers/apu KDIR=$(LINUX_KDIR) clean
 
-.PHONY: linux_driver_apu linux_driver_apu_clean
+linux_apps_clean:
+	$(MAKE) -C sw/apps/apu-stream clean
+
+.PHONY: linux_driver_apu linux_driver_apu_clean linux_apps linux_apps_clean
