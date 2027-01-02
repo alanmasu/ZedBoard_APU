@@ -1,0 +1,10 @@
+# Build products of the module, made next to its sources. Here and not in the
+# .gitignore of the root, which covers only hw/ip/*/linux-driver/ and comes
+# from the template.
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+Module.symvers
+modules.order

@@ -113,12 +113,12 @@ The product has three areas, one label each. The scope of a commit names the are
 |---|---|---|---|
 | RTL | `area: rtl` | `rtl`, `rtl/<ip>` | `hw/src/` (RTL, constraints, testbenches, catalog IPs, the snapshot `vivado_project.tcl`), `hw/ip/` (local IPs), `hw/ip_ext/` (submodules of external IPs), `hw/project.tcl`, `hw/VIVADO_VERSION` |
 | Firmware | `area: fw` | `fw`, `fw/<app>` | `sw/vitis/`: the bare-metal applications and their platform |
-| Software | `area: sw` | `sw`, `sw/driver`, `sw/dts`, `sw/kernel` | The Linux part in `sw/` (`config.sh`, `dts/`, `kernel/`, `VIVADO_VERSION`), the Linux drivers of the IPs in `hw/ip/<ip>/linux-driver/`, and the scripts of the product |
+| Software | `area: sw` | `sw`, `sw/driver`, `sw/app`, `sw/dts`, `sw/kernel` | The Linux part in `sw/` (`config.sh`, `dts/`, `kernel/`, `VIVADO_VERSION`), the Linux drivers of the IPs in `hw/ip/<ip>/linux-driver/` (in `sw/drivers/<ip>/` for an IP that is not packaged), the Linux applications in `sw/apps/<app>/` (sources in `src/`, headers in `include/`, a `Makefile` that builds into the `out/` of the application, copied to the SD card by `make linux_sd`), and the scripts of the product |
 
 Some files sit between two areas:
 
 - **`sw/hw/`** holds the hardware delivered to the software by `make update_xsa`: the `.xsa` and the commit of the bitstream it contains (`.usr_access`). It belongs to the software, because it is what the software is built against: update it in its own commit, `build(sw): update the hardware to <short commit>`, after the RTL change it comes from is committed.
-- **A Linux driver** lives next to its IP, in `hw/ip/<ip>/linux-driver/`, but it is software: its commits use `sw/driver` and the label `area: sw`. A change to the register map touches both: commit the RTL and the driver separately, and link both to the same issue.
+- **A Linux driver** lives next to its IP, in `hw/ip/<ip>/linux-driver/` (in `sw/drivers/<ip>/` while the IP is not packaged, built by a rule in `local.mk`), but it is software: its commits use `sw/driver` and the label `area: sw`. A change to the register map touches both: commit the RTL and the driver separately, and link both to the same issue.
 - **The template** owns the `Makefile`, `hw/scripts/`, `hooks/` and `sw/scripts/`. Do not change them in the product: a change would be lost, or would conflict, at the next update of the template. The rules of the product go into `local.mk` (see the README); a fix to the template goes to the template repository, and reaches the product with the next update.
 
 ## Branches
