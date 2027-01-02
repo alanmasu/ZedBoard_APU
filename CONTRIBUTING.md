@@ -113,7 +113,7 @@ The product has three areas, one label each. The scope of a commit names the are
 |---|---|---|---|
 | RTL | `area: rtl` | `rtl`, `rtl/<ip>` | `hw/src/` (RTL, constraints, testbenches, catalog IPs, the snapshot `vivado_project.tcl`), `hw/ip/` (local IPs), `hw/ip_ext/` (submodules of external IPs), `hw/project.tcl`, `hw/VIVADO_VERSION` |
 | Firmware | `area: fw` | `fw`, `fw/<app>` | `sw/vitis/`: the bare-metal applications and their platform |
-| Software | `area: sw` | `sw`, `sw/driver`, `sw/dts`, `sw/kernel` | The Linux part in `sw/` (`config.sh`, `dts/`, `kernel/`, `VIVADO_VERSION`), the Linux drivers of the IPs in `hw/ip/<ip>/linux-driver/` (in `sw/drivers/<ip>/` for an IP that is not packaged), and the scripts of the product |
+| Software | `area: sw` | `sw`, `sw/driver`, `sw/app`, `sw/dts`, `sw/kernel` | The Linux part in `sw/` (`config.sh`, `dts/`, `kernel/`, `VIVADO_VERSION`), the Linux drivers of the IPs in `hw/ip/<ip>/linux-driver/` (in `sw/drivers/<ip>/` for an IP that is not packaged), the Linux applications in `sw/apps/<app>/` (sources in `src/`, headers in `include/`, a `Makefile` that builds into the `out/` of the application, copied to the SD card by `make linux_sd`), and the scripts of the product |
 
 Some files sit between two areas:
 
