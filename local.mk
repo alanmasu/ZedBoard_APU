@@ -61,7 +61,8 @@ LINUX_KDIR = $(abspath $(or $(LINUX_BUILD_DIR),out/sw/linux))
 
 linux_sd: linux_driver_apu
 
-linux_driver_apu: linux_kernel
+# shaders: the driver includes out/shaders/examples/example_mix.h
+linux_driver_apu: linux_kernel shaders
 	$(MAKE) -C sw/drivers/apu KDIR=$(LINUX_KDIR) ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-
 	mkdir -p out/sd-card
 	cp sw/drivers/apu/apu.ko out/sd-card/
